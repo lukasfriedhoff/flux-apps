@@ -60,6 +60,30 @@ spec:
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      # adb offers the phone the key in ~/.android/adbkey and generates a new
+      # one per pod; the vendor key is only tried, never offered. Installing
+      # the shared automation key there means the phone is asked about one
+      # fingerprint, once ("Always allow"), for the broker and every run Job.
+      initContainers:
+        - name: install-adbkey
+          image: ${phone_broker_image}
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - mkdir -p /tmp/.android && install -m 600 /adbkey/adbkey /tmp/.android/adbkey && install -m 644 /adbkey/adbkey.pub /tmp/.android/adbkey.pub
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: adbkey
+              mountPath: /adbkey
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: broker
           image: ${phone_broker_image}
