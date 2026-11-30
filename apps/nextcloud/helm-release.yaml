@@ -1559,10 +1559,10 @@ spec:
                 4.3.0
               fetch_app \
                 deck \
-                https://github.com/nextcloud-releases/deck/releases/download/v1.19.2/deck-v1.19.2.tar.gz \
-                45a5e81d60970b6f5b95e30d87c273a5e9929ae371bc7d6cfc599e7ef3d7b33f \
+                https://github.com/nextcloud-releases/deck/releases/download/v1.19.3/deck-v1.19.3.tar.gz \
+                bf62f78e9ef47ceeb9be79bc8545bc7f7f03d8e2b1045dd160aa761bec39ab3c \
                 deck/appinfo/info.xml \
-                1.19.2
+                1.19.3
               fetch_app \
                 gpoddersync \
                 https://github.com/thrillfall/nextcloud-gpodder/releases/download/3.18.0/gpoddersync.tar.gz \
