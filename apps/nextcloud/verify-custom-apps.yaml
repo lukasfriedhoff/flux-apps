@@ -32,7 +32,7 @@ spec:
               }
               verify_app \
                 mail \
-                https://github.com/nextcloud-releases/mail/releases/download/v5.13.4/mail-v5.13.4.tar.gz \
+                https://github.com/nextcloud-releases/mail/releases/download/v5.13.5/mail-v5.13.4.tar.gz \
                 2859a9020e06dd9d515cb7c55f76c7ac183ffdb5761c8ccff6ffb646bbbc925f \
                 mail/vendor/autoload.php
               verify_app \
