@@ -34,7 +34,7 @@ grep -q 'healthcheck.sh' "${app}/deployment.yaml" || fail "probes must use the a
 grep -q 'longhorn.h4xx.io/replica-count: "2"' "${app}/pvc-data.yaml" || fail "data PVC needs the replica-count annotation"
 
 # Backups: retention and read-only data mount.
-grep -q 'restic forget --keep-daily' "${app}/backup-cronjob.yaml" || fail "backup must apply retention"
+grep -q 'restic forget --keep-hourly' "${app}/backup-cronjob.yaml" || fail "backup must apply retention"
 grep -q 'readOnly: true' "${app}/backup-cronjob.yaml" || fail "backup must mount data read-only"
 
 # Restore must never run against a live server.

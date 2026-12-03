@@ -1,4 +1,4 @@
-# Nightly restic backup of the data volume (saves/prospects/config) to S3.
+# Hourly restic backup of the data volume (saves/prospects/config) to S3.
 # restic gives encrypted, deduplicated snapshots with retention and a
 # first-class restore path — the web UI drives both.
 apiVersion: batch/v1
@@ -7,7 +7,7 @@ metadata:
   name: icarus-backup
   namespace: ${icarus_namespace}
 spec:
-  schedule: "${icarus_backup_cron:=45 3 * * *}"
+  schedule: "${icarus_backup_cron:=45 * * * *}"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 2
@@ -49,7 +49,7 @@ spec:
                     exit "$rc"
                   fi
                   restic backup /data --tag scheduled
-                  restic forget --keep-daily ${icarus_backup_keep_daily:=14} --keep-weekly ${icarus_backup_keep_weekly:=8} --prune
+                  restic forget --keep-hourly ${icarus_backup_keep_hourly:=24} --keep-daily ${icarus_backup_keep_daily:=14} --keep-weekly ${icarus_backup_keep_weekly:=8} --prune
               envFrom:
                 - secretRef:
                     name: ${icarus_backup_secret_name:=icarus-backup-credentials}
