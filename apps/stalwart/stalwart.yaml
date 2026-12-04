@@ -43,6 +43,7 @@ metadata:
     # load time) and on rendered-config changes.
     reloader.stakater.com/auto: "true"
 spec:
+  # >1 replica needs one WG peer/key per pod for wg-egress (not yet).
   replicas: ${stalwart_replicas:=1}
   selector:
     matchLabels:
@@ -85,6 +86,56 @@ spec:
               mountPath: /template
             - name: config
               mountPath: /etc/stalwart
+        # --- SMTP egress over WireGuard (fail closed) ---
+        # Outbound delivery (tcp dst port 25) must leave from ionos1's public
+        # IP 217.160.11.254 (PTR mail.hackimpott.de, SPF) and NEVER from the
+        # homelab uplink. This init container installs the kill switch in the
+        # pod netns before Stalwart starts; the wg-egress sidecar below only
+        # adds the tunnel route. If the tunnel is down, port-25 connects fail
+        # (blackhole + REJECT) and Stalwart keeps the mail queued.
+        # Only dst port 25 is marked; inbound :25 (replies have src port 25),
+        # IMAP/HTTP, DNS, Postgres etc. keep the normal pod route.
+        - name: egress-killswitch
+          image: lscr.io/linuxserver/wireguard:${stalwart_wireguard_tag:=1.0.20260223}
+          securityContext:
+            capabilities:
+              add: [NET_ADMIN]
+          command:
+            - /bin/sh
+            - -ceu
+            - |
+              iptables -t mangle -A OUTPUT -p tcp --dport 25 -j MARK --set-mark 0x19
+              ip rule add fwmark 0x19 lookup 25 priority 100
+              ip route add blackhole default table 25 metric 1000
+              iptables -A OUTPUT -p tcp --dport 25 ! -o wg-egress -j REJECT --reject-with tcp-reset
+              ip6tables -A OUTPUT -p tcp --dport 25 -j REJECT --reject-with tcp-reset
+              iptables -t nat -A POSTROUTING -o wg-egress -j MASQUERADE
+              iptables -t mangle -A POSTROUTING -o wg-egress -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+              echo "smtp egress kill switch installed"
+        # Native sidecar (starts before and lives alongside Stalwart). Peer
+        # 10.172.0.6 on ionos1 wg0; ionos1 forwards + SNATs ONLY tcp/25 from
+        # it (FORWARD accept dport 25 / drop rest, nat POSTROUTING SNAT).
+        - name: wg-egress
+          image: lscr.io/linuxserver/wireguard:${stalwart_wireguard_tag:=1.0.20260223}
+          restartPolicy: Always
+          securityContext:
+            capabilities:
+              add: [NET_ADMIN]
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+          volumeMounts:
+            - name: wg-egress-conf
+              mountPath: /config/wg_confs
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
       containers:
         - name: stalwart
           image: docker.io/stalwartlabs/stalwart:${stalwart_image_tag:=v0.16.25}
@@ -157,3 +208,6 @@ spec:
           secret:
             secretName: stalwart-http-tls
             optional: true
+        - name: wg-egress-conf
+          secret:
+            secretName: stalwart-egress-wg

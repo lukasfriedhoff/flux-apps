@@ -2,8 +2,8 @@
 #   internet -> ionos1 (217.160.11.254, DNAT 80/443) -> wg tunnel -> this pod
 #   -> haproxy (TCP/SNI passthrough) -> traefik
 # plus mail: ionos1 haproxy :25/:587/:465/:993 (PROXY v2) -> this pod
-# (:25/:10587/:10465/:10993) -> stalwart, and the reverse smarthost path
-# stalwart -> ddnss-ingress-smtp:587 -> maddy on ionos1.
+# (:25/:10587/:10465/:10993) -> stalwart. Stalwart's OUTBOUND :25 uses its
+# own wg-egress sidecar (peer 10.172.0.6), not this pod.
 # The pod DIALS OUT to ionos1 (persistent keepalive), so no inbound port at
 # home and no labrouter/docker-host in the path. ionos1's DNAT still points
 # at the labrouter (10.172.0.3) until the nextcloud cutover flips it to
@@ -95,7 +95,8 @@ data:
       server traefik traefik.traefik.svc.cluster.local:80
     backend traefik_https
       server traefik traefik.traefik.svc.cluster.local:443
-    # Outbound mail: Stalwart (smarthost route "maddy") submits here; this rides the wg tunnel to the
+    # Legacy outbound relay to maddy (disabled on ionos1 since 2026-12-04;
+    # kept as the rollback path for Stalwart's unused "maddy" route). It rides the wg tunnel to the
     # maddy relay on ionos1, so no public submission port has to exist
     # (the IONOS provider firewall keeps 587 closed to the internet).
     frontend smtp_submission

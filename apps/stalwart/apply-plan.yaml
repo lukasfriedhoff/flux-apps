@@ -28,9 +28,10 @@
 #    AUTH allowed only there; NetworkPolicy limits it to their namespaces):
 #    Django verifies the server cert and there is no valid cert for an
 #    in-cluster name yet. Switch to 587+STARTTLS once a real cert exists.
-#  - Everything non-local leaves through the maddy smarthost on ionos1
-#    (route maddy); maddy DKIM-signs with selector default, so Stalwart's
-#    own DKIM signing is switched off (dkimSignDomain false).
+#  - Stalwart delivers non-local mail itself (route mx, DKIM selectors
+#    v1-*-20261009); tcp/25 egress is forced through the wg-egress tunnel to
+#    ionos1 (see stalwart.yaml). The Relay route "maddy" stays defined but
+#    UNUSED - rollback = route else 'maddy' (maddy is disabled on ionos1).
 #  - archive-app-sent: authenticated mail from tickets@/cfp@ is also
 #    redirected (copy) into that sender account - the outbox archive that
 #    mailpit used to be.
@@ -59,7 +60,7 @@ data:
     {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-sub-int":{"name":"submission-internal","bind":{"[::]:2587":true},"protocol":"smtp","tlsImplicit":false}}}
     {"@type":"update","object":"MtaStageAuth","value":{"saslMechanisms":{"match":{"0":{"if":"local_port == 2587","then":"[plain, login]"},"1":{"if":"local_port != 25 && is_tls","then":"[plain, login, oauthbearer, xoauth2]"},"2":{"if":"local_port != 25","then":"[oauthbearer, xoauth2]"}},"else":"false"}}}
     {"@type":"upsert","object":"MtaRoute","matchOn":["name"],"value":{"rt-maddy":{"@type":"Relay","name":"maddy","description":"smarthost: maddy on ionos1 via ddnss-ingress","address":"ddnss-ingress-smtp.ddnss-ingress.svc.cluster.local","port":587,"protocol":"smtp","implicitTls":false,"allowInvalidCerts":true,"authUsername":"stalwart@hackimpott.de","authSecret":{"@type":"Value","secret":"__RELAY_SECRET__"}}}}
-    {"@type":"update","object":"MtaOutboundStrategy","value":{"route":{"match":{"0":{"if":"is_local_domain(rcpt_domain)","then":"'local'"}},"else":"'maddy'"}}}
-    {"@type":"update","object":"SenderAuth","value":{"dkimSignDomain":{"match":{},"else":"false"}}}
+    {"@type":"update","object":"MtaOutboundStrategy","value":{"route":{"match":{"0":{"if":"is_local_domain(rcpt_domain)","then":"'local'"}},"else":"'mx'"}}}
+    {"@type":"update","object":"SenderAuth","value":{"dkimSignDomain":{"match":{"0":{"if":"is_local_domain(sender_domain) && !is_empty(authenticated_as)","then":"sender_domain"}},"else":"false"}}}
     {"@type":"upsert","object":"SieveSystemScript","matchOn":["name"],"value":{"sv-archive":{"name":"archive-app-sent","description":"keep a copy of app-sent mail in the sender account","isActive":true,"contents":"require [\"copy\", \"envelope\"];\nif envelope :is \"from\" \"tickets@hackimpott.de\" { redirect :copy \"tickets@hackimpott.de\"; }\nelsif envelope :is \"from\" \"cfp@hackimpott.de\" { redirect :copy \"cfp@hackimpott.de\"; }\n"}}}
     {"@type":"update","object":"MtaStageData","value":{"script":{"match":{"0":{"if":"!is_empty(authenticated_as)","then":"'archive-app-sent'"}},"else":"false"}}}
