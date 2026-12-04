@@ -20,6 +20,8 @@
 #    with a PROXY v2 header, so the smtp listener trusts PROXY from the pod
 #    CIDR; the stalwart-smtp NetworkPolicy limits :25 to ddnss-ingress.
 #  - SystemSettings updates fail validation without defaultDomainId.
+#  - The bootstrap Log tracer has no path (logs went nowhere); the Stdout
+#    tracer makes `kubectl logs` / Loki useful.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -36,3 +38,4 @@ data:
     {"@type":"update","object":"MtaStageConnect","value":{"hostname":{"match":{},"else":"'${stalwart_mail_hostname:=mail.hackimpott.de}'"},"smtpGreeting":{"match":{},"else":"'${stalwart_mail_hostname:=mail.hackimpott.de} ESMTP'"}}}
     {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-postmaster-hackimpott":{"name":"postmaster","domainId":"#dom-hackimpott","description":"postmaster@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@h4xx.io}":true}}}}
     {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-abuse-hackimpott":{"name":"abuse","domainId":"#dom-hackimpott","description":"abuse@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@h4xx.io}":true}}}}
+    {"@type":"upsert","object":"Tracer","matchOn":["@type"],"value":{"tr-stdout":{"@type":"Stdout","enable":true,"level":"info","ansi":false,"buffered":false}}}
