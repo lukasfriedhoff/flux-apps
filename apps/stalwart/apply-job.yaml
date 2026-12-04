@@ -4,7 +4,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: stalwart-apply-${stalwart_plan_revision:=5}
+  name: stalwart-apply-${stalwart_plan_revision:=6}
   namespace: mail
 spec:
   backoffLimit: 10
@@ -36,6 +36,11 @@ spec:
                 secretKeyRef:
                   name: stalwart-relay-credentials
                   key: password
+            - name: DKIM_DEFAULT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: stalwart-dkim-default
+                  key: private.key
             - name: CLI_VERSION
               value: ${stalwart_cli_version:=v1.0.13}
             - name: CLI_SHA256
@@ -62,6 +67,8 @@ spec:
                                   json.dumps(os.environ['LLDAP_BIND_SECRET']))
               plan = plan.replace('"__RELAY_SECRET__"',
                                   json.dumps(os.environ['RELAY_SECRET']))
+              plan = plan.replace('"__DKIM_DEFAULT_KEY__"',
+                                  json.dumps(os.environ['DKIM_DEFAULT_KEY']))
               for line in plan.splitlines():
                   if line.strip():
                       json.loads(line)  # fail before touching the server

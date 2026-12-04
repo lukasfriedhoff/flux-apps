@@ -93,7 +93,7 @@ spec:
         # pod netns before Stalwart starts; the wg-egress sidecar below only
         # adds the tunnel route. If the tunnel is down, port-25 connects fail
         # (blackhole + REJECT) and Stalwart keeps the mail queued.
-        # Only dst port 25 is marked; inbound :25 (replies have src port 25),
+        # Only dst port 25 is policy-routed; inbound :25 (replies have src port 25),
         # IMAP/HTTP, DNS, Postgres etc. keep the normal pod route.
         - name: egress-killswitch
           image: lscr.io/linuxserver/wireguard:${stalwart_wireguard_tag:=1.0.20260223}
@@ -104,8 +104,10 @@ spec:
             - /bin/sh
             - -ceu
             - |
-              iptables -t mangle -A OUTPUT -p tcp --dport 25 -j MARK --set-mark 0x19
-              ip rule add fwmark 0x19 lookup 25 priority 100
+              # Route selection by dst port at connect() time (src becomes the
+              # wg address). A mangle MARK + fwmark rule does NOT work here:
+              # the nft route-chain reroute left SYNs on eth0 (2026-12-04).
+              ip rule add ipproto tcp dport 25 lookup 25 priority 100
               ip route add blackhole default table 25 metric 1000
               iptables -A OUTPUT -p tcp --dport 25 ! -o wg-egress -j REJECT --reject-with tcp-reset
               ip6tables -A OUTPUT -p tcp --dport 25 -j REJECT --reject-with tcp-reset

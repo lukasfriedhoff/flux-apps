@@ -28,8 +28,10 @@
 #    AUTH allowed only there; NetworkPolicy limits it to their namespaces):
 #    Django verifies the server cert and there is no valid cert for an
 #    in-cluster name yet. Switch to 587+STARTTLS once a real cert exists.
-#  - Stalwart delivers non-local mail itself (route mx, DKIM selectors
-#    v1-*-20261009); tcp/25 egress is forced through the wg-egress tunnel to
+#  - Stalwart delivers non-local mail itself (route mx, DKIM
+#    selector "default" = maddy's old key, already published, imported from
+#    SOPS secret stalwart-dkim-default; the auto-generated v1-*-20261009
+#    keys are parked as stage pending = kept, never used to sign); tcp/25 egress is forced through the wg-egress tunnel to
 #    ionos1 (see stalwart.yaml). The Relay route "maddy" stays defined but
 #    UNUSED - rollback = route else 'maddy' (maddy is disabled on ionos1).
 #  - archive-app-sent: authenticated mail from tickets@/cfp@ is also
@@ -64,3 +66,6 @@ data:
     {"@type":"update","object":"SenderAuth","value":{"dkimSignDomain":{"match":{"0":{"if":"is_local_domain(sender_domain) && !is_empty(authenticated_as)","then":"sender_domain"}},"else":"false"}}}
     {"@type":"upsert","object":"SieveSystemScript","matchOn":["name"],"value":{"sv-archive":{"name":"archive-app-sent","description":"keep a copy of app-sent mail in the sender account","isActive":true,"contents":"require [\"copy\", \"envelope\"];\nif envelope :is \"from\" \"tickets@hackimpott.de\" { redirect :copy \"tickets@hackimpott.de\"; }\nelsif envelope :is \"from\" \"cfp@hackimpott.de\" { redirect :copy \"cfp@hackimpott.de\"; }\n"}}}
     {"@type":"update","object":"MtaStageData","value":{"script":{"match":{"0":{"if":"!is_empty(authenticated_as)","then":"'archive-app-sent'"}},"else":"false"}}}
+    {"@type":"upsert","object":"DkimSignature","matchOn":["selector","domainId"],"value":{"dkim-hackimpott-default":{"@type":"Dkim1RsaSha256","selector":"default","domainId":"#dom-hackimpott","stage":"active","canonicalization":"relaxed/relaxed","privateKey":{"@type":"Text","secret":"__DKIM_DEFAULT_KEY__"}}}}
+    {"@type":"upsert","object":"DkimSignature","matchOn":["selector","domainId"],"value":{"dkim-hackimpott-v1rsa":{"@type":"Dkim1RsaSha256","selector":"v1-rsa-20261009","domainId":"#dom-hackimpott","stage":"pending","nextTransitionAt":null}}}
+    {"@type":"upsert","object":"DkimSignature","matchOn":["selector","domainId"],"value":{"dkim-hackimpott-v1ed":{"@type":"Dkim1Ed25519Sha256","selector":"v1-ed25519-20261009","domainId":"#dom-hackimpott","stage":"pending","nextTransitionAt":null}}}
