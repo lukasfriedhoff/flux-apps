@@ -38,3 +38,5 @@ data:
   pretix_url_host: "tickets.hackimpott.de"
   pretix_valkey_image_tag: "9.1.2-alpine"
   pretix_web_workers: "3"
+  pretix_mail_host: "stalwart.mail.svc.cluster.local"
+  pretix_mail_port: "2587"

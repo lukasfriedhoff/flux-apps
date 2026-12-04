@@ -1,8 +1,10 @@
-# The smtp listener (:25) trusts PROXY-protocol headers from the whole pod
-# CIDR (the ddnss-ingress pod IP is not stable). Without a fence any pod could
-# claim an arbitrary client IP, so :25 only accepts the ddnss-ingress haproxy;
-# every other Stalwart port stays open to the cluster (traefik -> 8080,
-# kubelet probes, the apply Job, in-cluster IMAP/submission clients).
+# Listeners that trust PROXY-protocol headers from the whole pod CIDR (the
+# ddnss-ingress pod IP is not stable): :25 and the *-public client ports.
+# Without a fence any pod could claim an arbitrary client IP, so they only
+# accept the ddnss-ingress haproxy. The plain-text in-cluster submission
+# port (:2587) only accepts the two apps that send through it. Every other
+# Stalwart port stays open to the cluster (traefik -> 8080, kubelet probes,
+# the apply Job, future in-cluster IMAP/submission clients).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -21,8 +23,19 @@ spec:
               kubernetes.io/metadata.name: ${ddnss_ingress_namespace:=ddnss-ingress}
       ports:
         - { protocol: TCP, port: 25 }
+        - { protocol: TCP, port: 10587 }
+        - { protocol: TCP, port: 10465 }
+        - { protocol: TCP, port: 10993 }
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: pretix
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: pretalx
+      ports:
+        - { protocol: TCP, port: 2587 }
     - ports:
-        - { protocol: TCP, port: 587 }
         - { protocol: TCP, port: 465 }
         - { protocol: TCP, port: 143 }
         - { protocol: TCP, port: 993 }

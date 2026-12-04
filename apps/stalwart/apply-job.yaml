@@ -4,7 +4,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: stalwart-apply-${stalwart_plan_revision:=3}
+  name: stalwart-apply-${stalwart_plan_revision:=4}
   namespace: mail
 spec:
   backoffLimit: 10
@@ -31,6 +31,11 @@ spec:
                 secretKeyRef:
                   name: stalwart-ldap-bind
                   key: password
+            - name: RELAY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: stalwart-relay-credentials
+                  key: password
             - name: CLI_VERSION
               value: ${stalwart_cli_version:=v1.0.13}
             - name: CLI_SHA256
@@ -55,6 +60,8 @@ spec:
               plan = open('/plan/plan.ndjson.template').read()
               plan = plan.replace('"__LLDAP_BIND_SECRET__"',
                                   json.dumps(os.environ['LLDAP_BIND_SECRET']))
+              plan = plan.replace('"__RELAY_SECRET__"',
+                                  json.dumps(os.environ['RELAY_SECRET']))
               for line in plan.splitlines():
                   if line.strip():
                       json.loads(line)  # fail before touching the server

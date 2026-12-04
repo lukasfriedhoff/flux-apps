@@ -28,6 +28,6 @@ data:
   stalwart_requests_cpu: "200m"
   stalwart_requests_memory: "512Mi"
   stalwart_valkey_image_tag: "9.1.2-alpine"
-  stalwart_plan_revision: "3"
+  stalwart_plan_revision: "4"
   stalwart_proxy_trusted_cidr: "10.42.0.0/16"
   stalwart_postmaster_recipient: "lukasf@h4xx.io"

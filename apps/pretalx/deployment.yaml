@@ -77,10 +77,28 @@ spec:
               value: redis://pretalx-valkey:6379/2
             - name: PRETALX_MAIL_FROM
               value: ${pretalx_mail_from:=cfp@h4xx.io}
+            # Stalwart in-cluster submission (plain AUTH, no TLS: Django
+            # verifies certs and there is no valid in-cluster cert yet; the
+            # port is fenced to this namespace). Stalwart keeps a copy in the
+            # sender account and relays out via maddy on ionos1.
             - name: PRETALX_MAIL_HOST
-              value: mailpit.mailpit.svc.cluster.local
+              value: ${pretalx_mail_host:=stalwart.mail.svc.cluster.local}
             - name: PRETALX_MAIL_PORT
-              value: ${quote}1025${quote}
+              value: ${quote}${pretalx_mail_port:=2587}${quote}
+            - name: PRETALX_MAIL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: pretalx-mail-credentials
+                  key: username
+            - name: PRETALX_MAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pretalx-mail-credentials
+                  key: password
+            - name: PRETALX_MAIL_TLS
+              value: "False"
+            - name: PRETALX_MAIL_SSL
+              value: "False"
             # The image defaults gunicorn to 2*nproc workers - 128 on a
             # 64-core node - which OOM-kills the container. Pin it small.
             - name: GUNICORN_WORKERS
@@ -181,10 +199,28 @@ spec:
               value: redis://pretalx-valkey:6379/2
             - name: PRETALX_MAIL_FROM
               value: ${pretalx_mail_from:=cfp@h4xx.io}
+            # Stalwart in-cluster submission (plain AUTH, no TLS: Django
+            # verifies certs and there is no valid in-cluster cert yet; the
+            # port is fenced to this namespace). Stalwart keeps a copy in the
+            # sender account and relays out via maddy on ionos1.
             - name: PRETALX_MAIL_HOST
-              value: mailpit.mailpit.svc.cluster.local
+              value: ${pretalx_mail_host:=stalwart.mail.svc.cluster.local}
             - name: PRETALX_MAIL_PORT
-              value: ${quote}1025${quote}
+              value: ${quote}${pretalx_mail_port:=2587}${quote}
+            - name: PRETALX_MAIL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: pretalx-mail-credentials
+                  key: username
+            - name: PRETALX_MAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pretalx-mail-credentials
+                  key: password
+            - name: PRETALX_MAIL_TLS
+              value: "False"
+            - name: PRETALX_MAIL_SSL
+              value: "False"
           volumeMounts:
             - name: data
               mountPath: /data

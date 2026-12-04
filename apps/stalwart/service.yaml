@@ -14,3 +14,9 @@ spec:
     - { name: imaptls, port: 993 }
     - { name: sieve, port: 4190 }
     - { name: http, port: 8080 }
+    # PROXY-protocol listeners fed by ionos1 via ddnss-ingress (public
+    # 587/465/993), and the plain in-cluster submission for pretix/pretalx.
+    - { name: submission-pub, port: 10587 }
+    - { name: submissions-pub, port: 10465 }
+    - { name: imaps-pub, port: 10993 }
+    - { name: submission-int, port: 2587 }

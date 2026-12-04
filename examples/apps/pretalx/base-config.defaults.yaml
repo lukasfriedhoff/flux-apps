@@ -38,3 +38,5 @@ data:
   pretalx_url_host: "cfp.hackimpott.de"
   pretalx_valkey_image_tag: "9.1.2-alpine"
   pretalx_web_workers: "3"
+  pretalx_mail_host: "stalwart.mail.svc.cluster.local"
+  pretalx_mail_port: "2587"

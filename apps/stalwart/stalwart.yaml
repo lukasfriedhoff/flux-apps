@@ -105,6 +105,10 @@ spec:
             - { name: imaptls, containerPort: 993 }
             - { name: sieve, containerPort: 4190 }
             - { name: http, containerPort: 8080 }
+            - { name: submission-pub, containerPort: 10587 }
+            - { name: submissions-pub, containerPort: 10465 }
+            - { name: imaps-pub, containerPort: 10993 }
+            - { name: submission-int, containerPort: 2587 }
           volumeMounts:
             - name: config
               mountPath: /etc/stalwart

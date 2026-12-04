@@ -20,6 +20,20 @@
 #    with a PROXY v2 header, so the smtp listener trusts PROXY from the pod
 #    CIDR; the stalwart-smtp NetworkPolicy limits :25 to ddnss-ingress.
 #  - SystemSettings updates fail validation without defaultDomainId.
+#  - Public client ports (587/465/993) arrive like :25 - ionos1 haproxy
+#    PROXY v2 -> ddnss-ingress -> the *-public listeners on 10587/10465/
+#    10993. Stalwart takes local_port from the PROXY header, so they still
+#    count as 587/465/993 in every expression.
+#  - pretix/pretalx submit on submission-internal :2587 WITHOUT TLS (plain
+#    AUTH allowed only there; NetworkPolicy limits it to their namespaces):
+#    Django verifies the server cert and there is no valid cert for an
+#    in-cluster name yet. Switch to 587+STARTTLS once a real cert exists.
+#  - Everything non-local leaves through the maddy smarthost on ionos1
+#    (route maddy); maddy DKIM-signs with selector default, so Stalwart's
+#    own DKIM signing is switched off (dkimSignDomain false).
+#  - archive-app-sent: authenticated mail from tickets@/cfp@ is also
+#    redirected (copy) into that sender account - the outbox archive that
+#    mailpit used to be.
 #  - The bootstrap Log tracer has no path (logs went nowhere); the Stdout
 #    tracer makes `kubectl logs` / Loki useful.
 apiVersion: v1
@@ -39,3 +53,13 @@ data:
     {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-postmaster-hackimpott":{"name":"postmaster","domainId":"#dom-hackimpott","description":"postmaster@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@h4xx.io}":true}}}}
     {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-abuse-hackimpott":{"name":"abuse","domainId":"#dom-hackimpott","description":"abuse@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@h4xx.io}":true}}}}
     {"@type":"upsert","object":"Tracer","matchOn":["@type"],"value":{"tr-stdout":{"@type":"Stdout","enable":true,"level":"info","ansi":false,"buffered":false}}}
+    {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-sub-pub":{"name":"submission-public","bind":{"[::]:10587":true},"protocol":"smtp","tlsImplicit":false,"overrideProxyTrustedNetworks":{"${stalwart_proxy_trusted_cidr:=10.42.0.0/16}":true}}}}
+    {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-subs-pub":{"name":"submissions-public","bind":{"[::]:10465":true},"protocol":"smtp","tlsImplicit":true,"overrideProxyTrustedNetworks":{"${stalwart_proxy_trusted_cidr:=10.42.0.0/16}":true}}}}
+    {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-imaps-pub":{"name":"imaps-public","bind":{"[::]:10993":true},"protocol":"imap","tlsImplicit":true,"overrideProxyTrustedNetworks":{"${stalwart_proxy_trusted_cidr:=10.42.0.0/16}":true}}}}
+    {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-sub-int":{"name":"submission-internal","bind":{"[::]:2587":true},"protocol":"smtp","tlsImplicit":false}}}
+    {"@type":"update","object":"MtaStageAuth","value":{"saslMechanisms":{"match":{"0":{"if":"local_port == 2587","then":"[plain, login]"},"1":{"if":"local_port != 25 && is_tls","then":"[plain, login, oauthbearer, xoauth2]"},"2":{"if":"local_port != 25","then":"[oauthbearer, xoauth2]"}},"else":"false"}}}
+    {"@type":"upsert","object":"MtaRoute","matchOn":["name"],"value":{"rt-maddy":{"@type":"Relay","name":"maddy","description":"smarthost: maddy on ionos1 via ddnss-ingress","address":"ddnss-ingress-smtp.ddnss-ingress.svc.cluster.local","port":587,"protocol":"smtp","implicitTls":false,"allowInvalidCerts":true,"authUsername":"stalwart@hackimpott.de","authSecret":{"@type":"Value","secret":"__RELAY_SECRET__"}}}}
+    {"@type":"update","object":"MtaOutboundStrategy","value":{"route":{"match":{"0":{"if":"is_local_domain(rcpt_domain)","then":"'local'"}},"else":"'maddy'"}}}
+    {"@type":"update","object":"SenderAuth","value":{"dkimSignDomain":{"match":{},"else":"false"}}}
+    {"@type":"upsert","object":"SieveSystemScript","matchOn":["name"],"value":{"sv-archive":{"name":"archive-app-sent","description":"keep a copy of app-sent mail in the sender account","isActive":true,"contents":"require [\"copy\", \"envelope\"];\nif envelope :is \"from\" \"tickets@hackimpott.de\" { redirect :copy \"tickets@hackimpott.de\"; }\nelsif envelope :is \"from\" \"cfp@hackimpott.de\" { redirect :copy \"cfp@hackimpott.de\"; }\n"}}}
+    {"@type":"update","object":"MtaStageData","value":{"script":{"match":{"0":{"if":"!is_empty(authenticated_as)","then":"'archive-app-sent'"}},"else":"false"}}}

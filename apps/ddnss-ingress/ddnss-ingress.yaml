@@ -1,7 +1,9 @@
 # WireGuard leg of the ddnss.org ingress path:
 #   internet -> ionos1 (217.160.11.254, DNAT 80/443) -> wg tunnel -> this pod
 #   -> haproxy (TCP/SNI passthrough) -> traefik
-# plus inbound SMTP: ionos1 haproxy :25 (PROXY v2) -> this pod -> stalwart:25
+# plus mail: ionos1 haproxy :25/:587/:465/:993 (PROXY v2) -> this pod
+# (:25/:10587/:10465/:10993) -> stalwart, and the reverse smarthost path
+# stalwart -> ddnss-ingress-smtp:587 -> maddy on ionos1.
 # The pod DIALS OUT to ionos1 (persistent keepalive), so no inbound port at
 # home and no labrouter/docker-host in the path. ionos1's DNAT still points
 # at the labrouter (10.172.0.3) until the nextcloud cutover flips it to
@@ -93,7 +95,7 @@ data:
       server traefik traefik.traefik.svc.cluster.local:80
     backend traefik_https
       server traefik traefik.traefik.svc.cluster.local:443
-    # Outbound mail: mailpit submits here; this rides the wg tunnel to the
+    # Outbound mail: Stalwart (smarthost route "maddy") submits here; this rides the wg tunnel to the
     # maddy relay on ionos1, so no public submission port has to exist
     # (the IONOS provider firewall keeps 587 closed to the internet).
     frontend smtp_submission
@@ -114,6 +116,32 @@ data:
       timeout server 600s
       # init-addr none: a missing mail Service must never stop the web path.
       server stalwart stalwart.mail.svc.cluster.local:25 init-addr last,libc,none
+    # Mail clients (IMAPS, submission, submissions): ionos1 haproxy binds
+    # the PUBLIC IP :993/:587/:465 (maddy keeps 10.172.0.1:587 for the
+    # relay path) and sends here with PROXY v2 on 10xxx ports - :587 in this
+    # pod is already the maddy relay frontend above. Stalwart's *-public
+    # listeners trust the header; local_port comes from it (587/465/993).
+    frontend imaps_in
+      bind :10993
+      timeout client 1800s
+      default_backend stalwart_imaps
+    backend stalwart_imaps
+      timeout server 1800s
+      server stalwart stalwart.mail.svc.cluster.local:10993 init-addr last,libc,none
+    frontend submission_in
+      bind :10587
+      timeout client 600s
+      default_backend stalwart_submission
+    backend stalwart_submission
+      timeout server 600s
+      server stalwart stalwart.mail.svc.cluster.local:10587 init-addr last,libc,none
+    frontend submissions_in
+      bind :10465
+      timeout client 600s
+      default_backend stalwart_submissions
+    backend stalwart_submissions
+      timeout server 600s
+      server stalwart stalwart.mail.svc.cluster.local:10465 init-addr last,libc,none
 ---
 # In-cluster entry point for the outbound mail relay path above.
 apiVersion: v1
