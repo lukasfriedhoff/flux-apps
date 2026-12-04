@@ -34,6 +34,9 @@
 #    keys are parked as stage pending = kept, never used to sign); tcp/25 egress is forced through the wg-egress tunnel to
 #    ionos1 (see stalwart.yaml). The Relay route "maddy" stays defined but
 #    UNUSED - rollback = route else 'maddy' (maddy is disabled on ionos1).
+#  - h4xx.io is a local Domain only so LLDAP logins (mail=@h4xx.io) resolve;
+#    its real mailboxes live behind Cloudflare Email Routing (public MX), so
+#    mail TO h4xx.io is routed out via MX instead of into Stalwart mailboxes.
 #  - archive-app-sent: authenticated mail from tickets@/cfp@ is also
 #    redirected (copy) into that sender account - the outbox archive that
 #    mailpit used to be.
@@ -62,7 +65,7 @@ data:
     {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-sub-int":{"name":"submission-internal","bind":{"[::]:2587":true},"protocol":"smtp","tlsImplicit":false}}}
     {"@type":"update","object":"MtaStageAuth","value":{"saslMechanisms":{"match":{"0":{"if":"local_port == 2587","then":"[plain, login]"},"1":{"if":"local_port != 25 && is_tls","then":"[plain, login, oauthbearer, xoauth2]"},"2":{"if":"local_port != 25","then":"[oauthbearer, xoauth2]"}},"else":"false"}}}
     {"@type":"upsert","object":"MtaRoute","matchOn":["name"],"value":{"rt-maddy":{"@type":"Relay","name":"maddy","description":"smarthost: maddy on ionos1 via ddnss-ingress","address":"ddnss-ingress-smtp.ddnss-ingress.svc.cluster.local","port":587,"protocol":"smtp","implicitTls":false,"allowInvalidCerts":true,"authUsername":"stalwart@hackimpott.de","authSecret":{"@type":"Value","secret":"__RELAY_SECRET__"}}}}
-    {"@type":"update","object":"MtaOutboundStrategy","value":{"route":{"match":{"0":{"if":"is_local_domain(rcpt_domain)","then":"'local'"}},"else":"'mx'"}}}
+    {"@type":"update","object":"MtaOutboundStrategy","value":{"route":{"match":{"0":{"if":"rcpt_domain == '${stalwart_external_mx_domain:=h4xx.io}'","then":"'mx'"},"1":{"if":"is_local_domain(rcpt_domain)","then":"'local'"}},"else":"'mx'"}}}
     {"@type":"update","object":"SenderAuth","value":{"dkimSignDomain":{"match":{"0":{"if":"is_local_domain(sender_domain) && !is_empty(authenticated_as)","then":"sender_domain"}},"else":"false"}}}
     {"@type":"upsert","object":"SieveSystemScript","matchOn":["name"],"value":{"sv-archive":{"name":"archive-app-sent","description":"keep a copy of app-sent mail in the sender account","isActive":true,"contents":"require [\"copy\", \"envelope\"];\nif envelope :is \"from\" \"tickets@hackimpott.de\" { redirect :copy \"tickets@hackimpott.de\"; }\nelsif envelope :is \"from\" \"cfp@hackimpott.de\" { redirect :copy \"cfp@hackimpott.de\"; }\n"}}}
     {"@type":"update","object":"MtaStageData","value":{"script":{"match":{"0":{"if":"!is_empty(authenticated_as)","then":"'archive-app-sent'"}},"else":"false"}}}
