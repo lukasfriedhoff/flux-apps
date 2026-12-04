@@ -37,6 +37,8 @@
 #  - h4xx.io is a local Domain only so LLDAP logins (mail=@h4xx.io) resolve;
 #    its real mailboxes live behind Cloudflare Email Routing (public MX), so
 #    mail TO h4xx.io is routed out via MX instead of into Stalwart mailboxes.
+#    Never point lists/forwards at h4xx.io: forwarding third-party mail
+#    without SRS is refused by Cloudflare (550 5.7.26) and bounces back.
 #  - archive-app-sent: authenticated mail from tickets@/cfp@ is also
 #    redirected (copy) into that sender account - the outbox archive that
 #    mailpit used to be.
@@ -56,8 +58,8 @@ data:
     {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-smtp":{"name":"smtp","bind":{"[::]:25":true},"protocol":"smtp","overrideProxyTrustedNetworks":{"${stalwart_proxy_trusted_cidr:=10.42.0.0/16}":true}}}}
     {"@type":"update","object":"SystemSettings","value":{"defaultHostname":"${stalwart_mail_hostname:=mail.hackimpott.de}","defaultDomainId":"#dom-hackimpott"}}
     {"@type":"update","object":"MtaStageConnect","value":{"hostname":{"match":{},"else":"'${stalwart_mail_hostname:=mail.hackimpott.de}'"},"smtpGreeting":{"match":{},"else":"'${stalwart_mail_hostname:=mail.hackimpott.de} ESMTP'"}}}
-    {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-postmaster-hackimpott":{"name":"postmaster","domainId":"#dom-hackimpott","description":"postmaster@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@h4xx.io}":true}}}}
-    {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-abuse-hackimpott":{"name":"abuse","domainId":"#dom-hackimpott","description":"abuse@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@h4xx.io}":true}}}}
+    {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-postmaster-hackimpott":{"name":"postmaster","domainId":"#dom-hackimpott","description":"postmaster@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@hackimpott.de}":true}}}}
+    {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-abuse-hackimpott":{"name":"abuse","domainId":"#dom-hackimpott","description":"abuse@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@hackimpott.de}":true}}}}
     {"@type":"upsert","object":"Tracer","matchOn":["@type"],"value":{"tr-stdout":{"@type":"Stdout","enable":true,"level":"info","ansi":false,"buffered":false}}}
     {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-sub-pub":{"name":"submission-public","bind":{"[::]:10587":true},"protocol":"smtp","tlsImplicit":false,"overrideProxyTrustedNetworks":{"${stalwart_proxy_trusted_cidr:=10.42.0.0/16}":true}}}}
     {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-subs-pub":{"name":"submissions-public","bind":{"[::]:10465":true},"protocol":"smtp","tlsImplicit":true,"overrideProxyTrustedNetworks":{"${stalwart_proxy_trusted_cidr:=10.42.0.0/16}":true}}}}
