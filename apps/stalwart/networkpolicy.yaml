@@ -1,0 +1,32 @@
+# The smtp listener (:25) trusts PROXY-protocol headers from the whole pod
+# CIDR (the ddnss-ingress pod IP is not stable). Without a fence any pod could
+# claim an arbitrary client IP, so :25 only accepts the ddnss-ingress haproxy;
+# every other Stalwart port stays open to the cluster (traefik -> 8080,
+# kubelet probes, the apply Job, in-cluster IMAP/submission clients).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: stalwart-smtp
+  namespace: mail
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: stalwart
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ${ddnss_ingress_namespace:=ddnss-ingress}
+      ports:
+        - { protocol: TCP, port: 25 }
+    - ports:
+        - { protocol: TCP, port: 587 }
+        - { protocol: TCP, port: 465 }
+        - { protocol: TCP, port: 143 }
+        - { protocol: TCP, port: 993 }
+        - { protocol: TCP, port: 995 }
+        - { protocol: TCP, port: 4190 }
+        - { protocol: TCP, port: 8080 }
+        - { protocol: TCP, port: 443 }

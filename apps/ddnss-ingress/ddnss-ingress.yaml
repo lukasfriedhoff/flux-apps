@@ -1,6 +1,7 @@
 # WireGuard leg of the ddnss.org ingress path:
 #   internet -> ionos1 (217.160.11.254, DNAT 80/443) -> wg tunnel -> this pod
 #   -> haproxy (TCP/SNI passthrough) -> traefik
+# plus inbound SMTP: ionos1 haproxy :25 (PROXY v2) -> this pod -> stalwart:25
 # The pod DIALS OUT to ionos1 (persistent keepalive), so no inbound port at
 # home and no labrouter/docker-host in the path. ionos1's DNAT still points
 # at the labrouter (10.172.0.3) until the nextcloud cutover flips it to
@@ -100,6 +101,19 @@ data:
       default_backend maddy_submission
     backend maddy_submission
       server maddy 10.172.0.1:587
+    # Inbound MX: ionos1's haproxy accepts :25 and forwards it here over
+    # wg with a PROXY v2 header (send-proxy-v2); this hop is a dumb TCP pipe
+    # that passes the header through untouched, so Stalwart (which trusts
+    # PROXY on its smtp listener) logs, rate-limits and SPF-checks the REAL
+    # client IP. Only reachable from wg0 - nothing in-cluster targets :25.
+    frontend smtp_in
+      bind :25
+      timeout client 600s
+      default_backend stalwart_smtp
+    backend stalwart_smtp
+      timeout server 600s
+      # init-addr none: a missing mail Service must never stop the web path.
+      server stalwart stalwart.mail.svc.cluster.local:25 init-addr last,libc,none
 ---
 # In-cluster entry point for the outbound mail relay path above.
 apiVersion: v1

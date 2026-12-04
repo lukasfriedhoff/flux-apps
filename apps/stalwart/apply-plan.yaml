@@ -12,6 +12,14 @@
 #  - Directory objects have NO `name` field; `description` is the match key.
 #  - The server caches directory config: the Job restarts the Deployment
 #    after a successful apply, otherwise lookups keep using the old config.
+#  - Per-user hackimpott.de addresses come from the LLDAP custom user
+#    attribute `mailAlias` (SINGLE-valued on purpose: LLDAP silently matches
+#    nothing when an LDAP filter targets a LIST-valued custom attribute).
+#    Role addresses (postmaster, abuse) are MailingList objects below.
+#  - Inbound MX (:25) arrives via ionos1 haproxy -> wg -> ddnss-ingress pod
+#    with a PROXY v2 header, so the smtp listener trusts PROXY from the pod
+#    CIDR; the stalwart-smtp NetworkPolicy limits :25 to ddnss-ingress.
+#  - SystemSettings updates fail validation without defaultDomainId.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -21,5 +29,10 @@ data:
   plan.ndjson.template: |
     {"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"dom-hackimpott":{"name":"${stalwart_primary_domain:=hackimpott.de}","description":"Event and community mail domain"}}}
     {"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"dom-h4xx":{"name":"${stalwart_secondary_domain:=h4xx.io}","description":"Homelab domain - matches the LLDAP mail attribute"}}}
-    {"@type":"upsert","object":"Directory","matchOn":["description"],"value":{"dir-lldap":{"@type":"Ldap","description":"lldap","url":"ldap://lldap.lldap.svc.cluster.local:3890","baseDn":"${lldap_base_dn:=dc=h4xx,dc=io}","bindDn":"${lldap_bind_dn:=uid=admin,ou=people,dc=h4xx,dc=io}","bindSecret":{"@type":"Value","secret":"__LLDAP_BIND_SECRET__"},"bindAuthentication":true,"filterLogin":"(&(objectClass=person)(|(uid=?)(mail=?)))","filterMailbox":"(&(objectClass=person)(mail=?))","attrEmail":{"mail":true},"attrDescription":{"cn":true},"attrMemberOf":{"memberOf":true},"groupClass":"groupOfUniqueNames","useTls":false}}}
+    {"@type":"upsert","object":"Directory","matchOn":["description"],"value":{"dir-lldap":{"@type":"Ldap","description":"lldap","url":"ldap://lldap.lldap.svc.cluster.local:3890","baseDn":"${lldap_base_dn:=dc=h4xx,dc=io}","bindDn":"${lldap_bind_dn:=uid=admin,ou=people,dc=h4xx,dc=io}","bindSecret":{"@type":"Value","secret":"__LLDAP_BIND_SECRET__"},"bindAuthentication":true,"filterLogin":"(&(objectClass=person)(|(uid=?)(mail=?)))","filterMailbox":"(&(objectClass=person)(|(mail=?)(mailAlias=?)))","attrEmail":{"mail":true},"attrEmailAlias":{"mailAlias":true},"attrDescription":{"cn":true},"attrMemberOf":{"memberOf":true},"groupClass":"groupOfUniqueNames","useTls":false}}}
     {"@type":"update","object":"Authentication","value":{"directoryId":"#dir-lldap"}}
+    {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-smtp":{"name":"smtp","bind":{"[::]:25":true},"protocol":"smtp","overrideProxyTrustedNetworks":{"${stalwart_proxy_trusted_cidr:=10.42.0.0/16}":true}}}}
+    {"@type":"update","object":"SystemSettings","value":{"defaultHostname":"${stalwart_mail_hostname:=mail.hackimpott.de}","defaultDomainId":"#dom-hackimpott"}}
+    {"@type":"update","object":"MtaStageConnect","value":{"hostname":{"match":{},"else":"'${stalwart_mail_hostname:=mail.hackimpott.de}'"},"smtpGreeting":{"match":{},"else":"'${stalwart_mail_hostname:=mail.hackimpott.de} ESMTP'"}}}
+    {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-postmaster-hackimpott":{"name":"postmaster","domainId":"#dom-hackimpott","description":"postmaster@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@h4xx.io}":true}}}}
+    {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-abuse-hackimpott":{"name":"abuse","domainId":"#dom-hackimpott","description":"abuse@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@h4xx.io}":true}}}}

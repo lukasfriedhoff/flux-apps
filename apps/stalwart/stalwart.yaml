@@ -38,6 +38,10 @@ metadata:
   namespace: mail
   labels:
     app.kubernetes.io/name: stalwart
+  annotations:
+    # Restart on cert renewal (stalwart reads File-backed certificates at
+    # load time) and on rendered-config changes.
+    reloader.stakater.com/auto: "true"
 spec:
   replicas: ${stalwart_replicas:=1}
   selector:
@@ -106,6 +110,13 @@ spec:
               mountPath: /etc/stalwart
             - name: data
               mountPath: /var/lib/stalwart
+            # cert-manager cert for mail.hackimpott.de. Optional: it can only
+            # be issued (http-01) once the public A record points at ionos1;
+            # until then STARTTLS uses Stalwart's built-in self-signed cert.
+            # Wiring it in = a File-backed Certificate object, see runbook.
+            - name: tls
+              mountPath: /etc/stalwart-tls
+              readOnly: true
           resources:
             requests:
               cpu: ${stalwart_requests_cpu:=200m}
@@ -138,3 +149,7 @@ spec:
         # what keeps replicas interchangeable.
         - name: data
           emptyDir: {}
+        - name: tls
+          secret:
+            secretName: stalwart-http-tls
+            optional: true
