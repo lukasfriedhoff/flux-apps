@@ -1,0 +1,51 @@
+# Moonlight's entrypoint into the same desktop session: Sunshine's stream
+# ports on a MetalLB VIP. LAN and WireGuard only — Moonlight is UDP, so this
+# deliberately has no Ingress and never rides the Cloudflare tunnel.
+#
+# The web UI (47990, pairing and settings) is NOT listed: reach it with
+#   kubectl -n cloud-desktop port-forward deploy/selkies-desktop 47990:47990
+# and open https://localhost:47990.
+#
+# externalTrafficPolicy Local: the VIP is announced from the node holding
+# the pod, and clients keep their source address (the NetworkPolicy matches
+# on it).
+apiVersion: v1
+kind: Service
+metadata:
+  name: selkies-desktop-sunshine
+  namespace: cloud-desktop
+  labels:
+    app.kubernetes.io/name: selkies-desktop
+  annotations:
+    metallb.io/loadBalancerIPs: ${selkies_sunshine_vip:=10.3.20.48}
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  allocateLoadBalancerNodePorts: false
+  selector:
+    app.kubernetes.io/name: selkies-desktop
+  ports:
+    - name: https
+      protocol: TCP
+      port: 47984
+      targetPort: 47984
+    - name: http
+      protocol: TCP
+      port: 47989
+      targetPort: 47989
+    - name: rtsp
+      protocol: TCP
+      port: 48010
+      targetPort: 48010
+    - name: video
+      protocol: UDP
+      port: 47998
+      targetPort: 47998
+    - name: control
+      protocol: UDP
+      port: 47999
+      targetPort: 47999
+    - name: audio
+      protocol: UDP
+      port: 48000
+      targetPort: 48000

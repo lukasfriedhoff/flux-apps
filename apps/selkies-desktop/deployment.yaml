@@ -47,14 +47,37 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
+            # Sunshine (Moonlight): see service-sunshine.yaml. 47990 is the
+            # web UI, reachable through port-forward only.
+            - name: sun-https
+              containerPort: 47984
+              protocol: TCP
+            - name: sun-http
+              containerPort: 47989
+              protocol: TCP
+            - name: sun-rtsp
+              containerPort: 48010
+              protocol: TCP
+            - name: sun-video
+              containerPort: 47998
+              protocol: UDP
+            - name: sun-control
+              containerPort: 47999
+              protocol: UDP
+            - name: sun-audio
+              containerPort: 48000
+              protocol: UDP
           # Auth (Authelia-only, basic auth off) and env are baked into the
           # NixOS config (lukasf.selkies in hosts/personal/cloud-desktop);
           # the NetworkPolicy keeps in-cluster traffic away from the
           # unauthenticated port.
           # A full NixOS boot plus Home Manager activation precedes the
           # server; probe patiently.
+          # HTTP, not TCP: selkies has served 404s on an open port twice
+          # (masked unit, emptied web root) while a TCP probe stayed green.
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: /
               port: http
             initialDelaySeconds: 30
             periodSeconds: 10
@@ -95,6 +118,13 @@ spec:
             # in here is worth replicating.
             - name: cache
               mountPath: /home/lukasf/.cache
+            # Sunshine web UI login (lukasf.sunshine.credentialsDir in the
+            # nix repo), applied before every start. World-readable inside
+            # the pod because the server runs as the desktop user and an
+            # fsGroup would re-own the whole home volume.
+            - name: sunshine-credentials
+              mountPath: /var/lib/sunshine-credentials
+              readOnly: true
       volumes:
         - name: home
           persistentVolumeClaim:
@@ -121,3 +151,7 @@ spec:
         - name: cache
           emptyDir:
             sizeLimit: ${selkies_cache_size}
+        - name: sunshine-credentials
+          secret:
+            secretName: sunshine-web-credentials
+            defaultMode: 0444

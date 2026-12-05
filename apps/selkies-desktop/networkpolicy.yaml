@@ -22,3 +22,25 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+    # Sunshine's stream ports (service-sunshine.yaml), from the LAN and
+    # WireGuard ranges behind the VIP but not from other pods. Clients are
+    # paired by certificate; the web UI port 47990 is deliberately absent.
+    - from:
+        - ipBlock:
+            cidr: 10.0.0.0/8
+            except:
+              - 10.42.0.0/16
+              - 10.43.0.0/16
+      ports:
+        - protocol: TCP
+          port: 47984
+        - protocol: TCP
+          port: 47989
+        - protocol: TCP
+          port: 48010
+        - protocol: UDP
+          port: 47998
+        - protocol: UDP
+          port: 47999
+        - protocol: UDP
+          port: 48000
