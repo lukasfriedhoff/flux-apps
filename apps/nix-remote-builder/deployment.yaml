@@ -175,7 +175,7 @@ spec:
               cores = 0
               sandbox = false  # required in containers — kernel namespacing needs extra capabilities unavailable here
               trusted-users = root
-              build-users-group =
+              build-users-group = nixbld  # builds must not run as root: unsandboxed, one build writing HOME creates /homeless-shelter and every later build is refused
               NIXCONF
 
               mkdir -p /usr/bin
