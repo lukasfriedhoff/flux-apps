@@ -1571,10 +1571,10 @@ spec:
                 3.18.0
               fetch_app \
                 groupfolders \
-                https://github.com/nextcloud-releases/groupfolders/releases/download/v23.0.2/groupfolders-v23.0.2.tar.gz \
-                6a5d42927963fb500843328aea9c4df2656f7104e3e70ee8aabb2653e4834872 \
+                https://github.com/nextcloud-releases/groupfolders/releases/download/v23.0.3/groupfolders-v23.0.3.tar.gz \
+                51311ad40b97d7c12495b865a5e2da7c83d690ecb1cceaa0cd0633be43c076e3 \
                 groupfolders/appinfo/info.xml \
-                23.0.2
+                23.0.3
               fetch_app \
                 impersonate \
                 https://github.com/nextcloud-releases/impersonate/releases/download/v6.0.0/impersonate-v6.0.0.tar.gz \
