@@ -37,7 +37,7 @@ spec:
                 mail/vendor/autoload.php
               verify_app \
                 richdocuments \
-                https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.2/richdocuments-v12.0.2.tar.gz \
+                https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.3/richdocuments-v12.0.2.tar.gz \
                 5deacee4fa1bb8eb7068e86c6dadbdaf0e44f8c79df0298a2254f562e3ed949b \
                 richdocuments/appinfo/info.xml
               verify_app \

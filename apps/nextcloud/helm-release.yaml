@@ -1485,10 +1485,10 @@ spec:
                 5.13.4
               fetch_app \
                 richdocuments \
-                https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.2/richdocuments-v12.0.2.tar.gz \
-                5deacee4fa1bb8eb7068e86c6dadbdaf0e44f8c79df0298a2254f562e3ed949b \
+                https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.3/richdocuments-v12.0.3.tar.gz \
+                05f7fa42a4d3b50c2ea6f3891c5642f9deba8d018ace954703596aa88ae4f531 \
                 richdocuments/appinfo/info.xml \
-                12.0.2
+                12.0.3
               fetch_app \
                 oidc_login \
                 https://github.com/pulsejet/nextcloud-oidc-login/releases/download/v3.4.0/oidc_login.tar.gz \
