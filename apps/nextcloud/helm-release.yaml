@@ -1497,10 +1497,10 @@ spec:
                 3.4.0
               fetch_app \
                 external \
-                https://github.com/nextcloud-releases/external/releases/download/v10.0.0/external-v10.0.0.tar.gz \
-                908f5eb6db55d4f336674f5b5a64ee6d470cb29d39232dde1b488dbdeb997627 \
+                https://github.com/nextcloud-releases/external/releases/download/v10.0.1/external-v10.0.1.tar.gz \
+                bb5649210cc0782e7b43ef38665dd68f83dc8103fcef3d133ddd78457e7cd313 \
                 external/appinfo/info.xml \
-                10.0.0
+                10.0.1
               # Contacts and Calendar are only the web UIs; CalDAV/CardDAV data
               # lives in the bundled dav app either way. They were installed
               # from the appstore before 'appstoreenabled' was turned off, so

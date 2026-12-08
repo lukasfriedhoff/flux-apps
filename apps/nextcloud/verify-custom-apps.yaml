@@ -47,7 +47,7 @@ spec:
                 oidc_login/appinfo/info.xml
               verify_app \
                 external \
-                https://github.com/nextcloud-releases/external/releases/download/v10.0.0/external-v10.0.0.tar.gz \
+                https://github.com/nextcloud-releases/external/releases/download/v10.0.1/external-v10.0.0.tar.gz \
                 908f5eb6db55d4f336674f5b5a64ee6d470cb29d39232dde1b488dbdeb997627 \
                 external/appinfo/info.xml
               verify_app \
