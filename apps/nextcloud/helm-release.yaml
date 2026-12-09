@@ -1509,10 +1509,10 @@ spec:
               # custom app so they survive the next major upgrade.
               fetch_app \
                 contacts \
-                https://github.com/nextcloud-releases/contacts/releases/download/v8.10.0/contacts-v8.10.0.tar.gz \
-                035d943115f129d20fbaba19b2124a0d2f65a59c35cabe142495bb6ae650d549 \
+                https://github.com/nextcloud-releases/contacts/releases/download/v8.10.1/contacts-v8.10.1.tar.gz \
+                50f693902411ca8aa4484b5a9abd33b636da0e1cb6784c4faa37a6b5fb065fc2 \
                 contacts/appinfo/info.xml \
-                8.10.0
+                8.10.1
               fetch_app \
                 calendar \
                 https://github.com/nextcloud-releases/calendar/releases/download/v6.7.0/calendar-v6.7.0.tar.gz \

@@ -52,7 +52,7 @@ spec:
                 external/appinfo/info.xml
               verify_app \
                 contacts \
-                https://github.com/nextcloud-releases/contacts/releases/download/v8.10.0/contacts-v8.10.0.tar.gz \
+                https://github.com/nextcloud-releases/contacts/releases/download/v8.10.1/contacts-v8.10.0.tar.gz \
                 035d943115f129d20fbaba19b2124a0d2f65a59c35cabe142495bb6ae650d549 \
                 contacts/appinfo/info.xml
               verify_app \
