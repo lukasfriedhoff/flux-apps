@@ -16,7 +16,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migrate
-          image: alpine:3.24
+          image: alpine:3.25
           resources:
             requests:
               cpu: 25m
