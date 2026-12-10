@@ -4,6 +4,12 @@ metadata:
   name: collabora-http-redirect
   namespace: collabora
   annotations:
+    # Same DNS target as the chart's own collabora ingress. Without it
+    # external-dns falls back to this ingress's status address (traefik's
+    # ClusterIP), wants an A record next to the tunnel CNAME for the same
+    # name, and Cloudflare rejects every sync ("Target 10.43.x.x is not
+    # allowed for a proxied record").
+    external-dns.kubernetes.io/target: ${cloudflare_tunnel_hostname}
     traefik.ingress.kubernetes.io/router.entrypoints: web
     traefik.ingress.kubernetes.io/router.priority: "200"
     traefik.ingress.kubernetes.io/router.middlewares: collabora-force-https@kubernetescrd

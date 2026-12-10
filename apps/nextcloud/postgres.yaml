@@ -16,7 +16,14 @@ spec:
     size: ${nextcloud_postgres_size}
   bootstrap:
     initdb:
-      database: nextcloud
+      # Not used to create anything on a running cluster, but CNPG takes the
+      # "application database" from here: its metrics exporter connects to
+      # it on every scrape and the generated -app secret names it. The live
+      # database has been nextcloud_merged since the docker->k8s merge and
+      # "nextcloud" no longer exists, so every scrape on all three instances
+      # logged 'database "nextcloud" does not exist' and the per-database
+      # metrics were missing.
+      database: ${nextcloud_db_name:=nextcloud}
       owner: nextcloud
   backup:
     barmanObjectStore:
