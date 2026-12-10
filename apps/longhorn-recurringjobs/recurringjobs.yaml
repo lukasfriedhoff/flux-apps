@@ -55,8 +55,17 @@ spec:
   concurrency: ${longhorn_recurring_backup_concurrency:=2}
   labels:
     backup-target: external-minio
+  # full-backup-interval was "7": every 7th run re-uploaded EVERY block of
+  # every volume (a full backup rewrites blocks that already exist, to repair
+  # a damaged store). storage01's HDD array tops out at ~110 write ops/s
+  # (~4 MB/s), so a full run cannot finish: 2026-12-04 it failed outright and
+  # 2026-12-10 it ran 17.5 h at 97-100% disk busy, re-uploaded 75 GiB, died on
+  # an IncompleteBody upload and left 11 volumes without a fresh backup. The
+  # incremental runs in between take ~100 min. 0 = never force a full backup.
+  # Only turn it back on with a target that can absorb the whole fleet
+  # (several TiB) in one night.
   parameters:
-    full-backup-interval: "7"
+    full-backup-interval: "0"
 ---
 # Snapshot retention. There was NO snapshot cleanup job at all until 2026-10-08,
 # and that is what actually broke backups.
