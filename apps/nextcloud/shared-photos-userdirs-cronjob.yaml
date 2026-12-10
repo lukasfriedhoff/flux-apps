@@ -10,7 +10,12 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      backoffLimit: 0
+      # Was 0. On srv9 runc occasionally fails to start a container with
+      # "openat2 /var/run/secrets/kubernetes.io/serviceaccount: resource
+      # temporarily unavailable" (StartError) when many CronJob pods start in
+      # the same second. With no retry that one hiccup failed the whole Job
+      # and left a KubeJobFailed alert firing. The job is safe to re-run.
+      backoffLimit: 2
       template:
         spec:
           restartPolicy: Never
