@@ -1613,10 +1613,10 @@ spec:
                 4.3.11
               fetch_app \
                 notes \
-                https://github.com/nextcloud-releases/notes/releases/download/v6.1.1/notes-v6.1.1.tar.gz \
-                bba4f375e57f31c3cfdda6a6bb4a2d1dd2aeedea5bd1024c3f651232c8975f7c \
+                https://github.com/nextcloud-releases/notes/releases/download/v6.1.2/notes-v6.1.2.tar.gz \
+                f5ecc32c73f2f2ec9fff9e6246aea23a1b426dbd6436d22955d38e849a40ba59 \
                 notes/appinfo/info.xml \
-                6.1.1
+                6.1.2
               fetch_app \
                 integration_paperless \
                 https://github.com/nextcloud-releases/integration_paperless/releases/download/v1.0.14/integration_paperless-v1.0.14.tar.gz \
