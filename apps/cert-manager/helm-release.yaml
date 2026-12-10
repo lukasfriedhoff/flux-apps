@@ -15,6 +15,10 @@ spec:
   chart:
     spec:
       chart: cert-manager
+      # Major pinned on purpose (was unpinned: Flux installed every release
+      # within 10 minutes, breaking majors included). Minor and patch releases
+      # still roll out on their own; a new major needs this line changed.
+      version: "1.x"
       sourceRef:
         kind: HelmRepository
         name: jetstack

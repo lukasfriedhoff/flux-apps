@@ -19,7 +19,11 @@ spec:
   chart:
     spec:
       chart: longhorn
-      version: '>=1.7.0 <2.0.0'
+      # Was '>=1.7.0 <2.0.0'. A new MINOR (1.14) upgrades the storage engine
+      # under every volume, and that must not happen unattended - engine
+      # upgrades have stranded volumes and stalled rebuilds here before.
+      # Patch releases only; bump the minor deliberately.
+      version: "1.13.x"
       sourceRef:
         kind: HelmRepository
         name: longhorn
