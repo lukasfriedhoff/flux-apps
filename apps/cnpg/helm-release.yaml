@@ -15,6 +15,14 @@ spec:
   chart:
     spec:
       chart: cloudnative-pg
+      # Pinned on purpose. With no version Flux took every new chart within
+      # 10 minutes of its release: on 2026-12-10 13:12 UTC 0.29.2 -> 0.30.0
+      # (operator 1.30.2 -> 1.31.0) rolled out unannounced, and an operator
+      # upgrade recreates every Postgres pod - all 54 instances of all 20
+      # clusters within five minutes, primaries included. Clients lost their
+      # database for about two minutes (MAS crashed on a pool timeout, Immich
+      # answered 500). Upgrade deliberately by bumping this line.
+      version: "0.30.0"
       sourceRef:
         kind: HelmRepository
         name: cnpg
