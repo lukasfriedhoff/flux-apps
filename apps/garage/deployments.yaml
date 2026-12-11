@@ -51,8 +51,11 @@ spec:
             - /bin/sh
             - -ceu
             - |
-              cp /config/garage.toml /etc/garage/garage.toml
-              printf '\nrpc_public_addr = "%s"\n' "$${RPC_PUBLIC_ADDR}" >> /etc/garage/garage.toml
+              # rpc_public_addr is a top-level key, so it must come BEFORE the
+              # first [section]; appended at the end it lands inside [admin]
+              # and Garage silently falls back to the pod IP.
+              printf 'rpc_public_addr = "%s"\n\n' "$${RPC_PUBLIC_ADDR}" > /etc/garage/garage.toml
+              cat /config/garage.toml >> /etc/garage/garage.toml
           env:
             - name: RPC_PUBLIC_ADDR
               value: garage-${garage_node1_name}.${garage_namespace}.svc.cluster.local:3901
@@ -154,8 +157,11 @@ spec:
             - /bin/sh
             - -ceu
             - |
-              cp /config/garage.toml /etc/garage/garage.toml
-              printf '\nrpc_public_addr = "%s"\n' "$${RPC_PUBLIC_ADDR}" >> /etc/garage/garage.toml
+              # rpc_public_addr is a top-level key, so it must come BEFORE the
+              # first [section]; appended at the end it lands inside [admin]
+              # and Garage silently falls back to the pod IP.
+              printf 'rpc_public_addr = "%s"\n\n' "$${RPC_PUBLIC_ADDR}" > /etc/garage/garage.toml
+              cat /config/garage.toml >> /etc/garage/garage.toml
           env:
             - name: RPC_PUBLIC_ADDR
               value: garage-${garage_node3_name}.${garage_namespace}.svc.cluster.local:3901
@@ -260,8 +266,11 @@ spec:
             - /bin/sh
             - -ceu
             - |
-              cp /config/garage.toml /etc/garage/garage.toml
-              printf '\nrpc_public_addr = "%s"\n' "$${RPC_PUBLIC_ADDR}" >> /etc/garage/garage.toml
+              # rpc_public_addr is a top-level key, so it must come BEFORE the
+              # first [section]; appended at the end it lands inside [admin]
+              # and Garage silently falls back to the pod IP.
+              printf 'rpc_public_addr = "%s"\n\n' "$${RPC_PUBLIC_ADDR}" > /etc/garage/garage.toml
+              cat /config/garage.toml >> /etc/garage/garage.toml
           env:
             - name: RPC_PUBLIC_ADDR
               value: garage-${garage_node4_name}.${garage_namespace}.svc.cluster.local:3901

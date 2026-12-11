@@ -1,5 +1,5 @@
 # Shared Garage daemon config. Identical on every node: the only per-node
-# value is rpc_public_addr, which the init container appends at pod start
+# value is rpc_public_addr, which the init container prepends at pod start
 # from the RPC_PUBLIC_ADDR env var. Secrets (rpc_secret, admin_token,
 # metrics_token) are NOT in this file - they come from the garage-secrets
 # Secret via the GARAGE_RPC_SECRET / GARAGE_ADMIN_TOKEN / GARAGE_METRICS_TOKEN
@@ -21,7 +21,7 @@ data:
     replication_factor = ${garage_replication_factor:=3}
 
     rpc_bind_addr = "[::]:3901"
-    # rpc_public_addr appended per-pod by the init container
+    # rpc_public_addr prepended per-pod by the init container
     # rpc_secret supplied via GARAGE_RPC_SECRET
 
     [s3_api]
