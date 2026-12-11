@@ -1,4 +1,4 @@
-# Aggregate S3 + admin endpoint across all three Garage pods. This is the
+# Aggregate S3 + admin endpoint across all Garage pods. This is the
 # endpoint consumers point at: ${garage_s3_endpoint} = garage.<ns>.svc:3900.
 apiVersion: v1
 kind: Service
@@ -27,20 +27,6 @@ spec:
   selector:
     app.kubernetes.io/name: garage
     garage-node: ${garage_node1_name}
-  ports:
-    - name: rpc
-      port: 3901
-      targetPort: rpc
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: garage-${garage_node2_name}
-  namespace: ${garage_namespace}
-spec:
-  selector:
-    app.kubernetes.io/name: garage
-    garage-node: ${garage_node2_name}
   ports:
     - name: rpc
       port: 3901

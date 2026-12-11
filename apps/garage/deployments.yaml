@@ -1,8 +1,12 @@
-# Three node-pinned Garage daemons (one per node). We use three Deployments
-# rather than a StatefulSet because the data lives on node-local hostPath and
-# the paths differ per node (srv8's root is tiny, so it uses a big disk). Each
-# Deployment is pinned with nodeSelector so its hostPath + Garage node identity
-# (node_key in metadata_dir) stay bound to one node across restarts.
+# Node-pinned Garage daemons, one Deployment per instance rather than a
+# StatefulSet, because the data lives on node-local hostPath and the paths
+# differ per instance. Each Deployment is pinned with nodeSelector so its
+# hostPath + Garage node identity (node_key in metadata_dir) stay bound to one
+# node across restarts.
+#
+# Slot 2 (srv8, USB disk) was retired 2026-12-11 and replaced by slot 4, a
+# second instance on srv9 on its own SSD: rf=3 across two machines, so srv1
+# may be down, srv9 may not.
 #
 # NOT Longhorn: Garage replicates itself (rf=3, quorum 2/3). Longhorn would add
 # double-replication and a storage-layer SPOF under an app that is HA by design.
@@ -107,109 +111,6 @@ spec:
         - name: data
           hostPath:
             path: ${garage_node1_path:=/var/lib/garage}
-            type: DirectoryOrCreate
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: garage-${garage_node2_name}
-  namespace: ${garage_namespace}
-  labels:
-    app.kubernetes.io/name: garage
-    garage-node: ${garage_node2_name}
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: garage
-      garage-node: ${garage_node2_name}
-  template:
-    metadata:
-      # Scraped by Alloy's annotationAutodiscovery (POD annotations - that is
-      # what the k8s-monitoring chart watches). There are no ServiceMonitor or
-      # PodMonitor CRDs in this cluster, so annotations are the only mechanism.
-      annotations:
-        prometheus.io/scrape: "true"
-        prometheus.io/port: "3903"
-        prometheus.io/path: /metrics
-      labels:
-        app.kubernetes.io/name: garage
-        garage-node: ${garage_node2_name}
-    spec:
-      nodeSelector:
-        kubernetes.io/hostname: ${garage_node2_name}
-      securityContext:
-        runAsUser: 0
-        runAsGroup: 0
-      initContainers:
-        - name: render-config
-          image: ${garage_init_image:=harbor.h4xx.io/proxy-docker/library/busybox:1.37.0}
-          command:
-            - /bin/sh
-            - -ceu
-            - |
-              cp /config/garage.toml /etc/garage/garage.toml
-              printf '\nrpc_public_addr = "%s"\n' "$${RPC_PUBLIC_ADDR}" >> /etc/garage/garage.toml
-          env:
-            - name: RPC_PUBLIC_ADDR
-              value: garage-${garage_node2_name}.${garage_namespace}.svc.cluster.local:3901
-          volumeMounts:
-            - { name: config, mountPath: /config }
-            - { name: rendered, mountPath: /etc/garage }
-      containers:
-        - name: garage
-          image: ${garage_image:=harbor.h4xx.io/proxy-docker/dxflrs/garage:v2.3.0}
-          command: ["/garage"]
-          args: ["-c", "/etc/garage/garage.toml", "server"]
-          # Explicit env instead of envFrom on the whole secret, specifically so
-          # GARAGE_METRICS_TOKEN is NOT injected. Garage only protects /metrics
-          # when metrics_token is set (or metrics_require_token = true), and
-          # Alloy's annotation autodiscovery cannot send an Authorization
-          # header - so with the token set, Garage was simply unmonitored.
-          # admin_token is independent and still guards every admin function on
-          # the same port; only /metrics becomes open, matching every other
-          # exporter in this cluster.
-          env:
-            - name: GARAGE_RPC_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: ${garage_secrets_name:=garage-secrets}
-                  key: GARAGE_RPC_SECRET
-            - name: GARAGE_ADMIN_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: ${garage_secrets_name:=garage-secrets}
-                  key: GARAGE_ADMIN_TOKEN
-          ports:
-            - { name: s3, containerPort: 3900 }
-            - { name: rpc, containerPort: 3901 }
-            - { name: admin, containerPort: 3903 }
-          volumeMounts:
-            - { name: rendered, mountPath: /etc/garage }
-            - { name: data, mountPath: /var/lib/garage }
-          readinessProbe:
-            tcpSocket: { port: s3 }
-            periodSeconds: 10
-          livenessProbe:
-            tcpSocket: { port: rpc }
-            periodSeconds: 20
-          resources:
-            requests:
-              cpu: ${garage_requests_cpu:=100m}
-              memory: ${garage_requests_memory:=256Mi}
-            limits:
-              memory: ${garage_limits_memory:=1536Mi}
-      volumes:
-        - name: config
-          configMap:
-            name: garage-config
-        - name: rendered
-          emptyDir: {}
-        - name: data
-          hostPath:
-            path: ${garage_node2_path:=/var/lib/garage}
             type: DirectoryOrCreate
 ---
 apiVersion: apps/v1
