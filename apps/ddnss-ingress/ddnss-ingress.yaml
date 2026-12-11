@@ -43,6 +43,20 @@ spec:
             - name: wg-conf
               mountPath: /config/wg_confs
               readOnly: true
+          # The tunnel went silent for almost three days (2026-12-08 to 12-11):
+          # keepalives kept leaving, no handshake came back, and only a restart
+          # (new source port, new NAT mapping on the CGNAT uplink) revived it.
+          # With a 25 s keepalive a healthy tunnel re-handshakes every ~2 min,
+          # so no handshake for 5 min means dead: restart the container.
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - h=$(wg show wg0 latest-handshakes | cut -f2); [ $(( $(date +%s) - h )) -lt 300 ]
+            initialDelaySeconds: 60
+            periodSeconds: 60
+            failureThreshold: 3
           resources:
             requests:
               cpu: 10m
