@@ -59,3 +59,17 @@ spec:
     - name: rpc
       port: 3901
       targetPort: rpc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: garage-${garage_node4_name}
+  namespace: ${garage_namespace}
+spec:
+  selector:
+    app.kubernetes.io/name: garage
+    garage-node: ${garage_node4_name}
+  ports:
+    - name: rpc
+      port: 3901
+      targetPort: rpc

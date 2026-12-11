@@ -314,3 +314,109 @@ spec:
           hostPath:
             path: ${garage_node3_path:=/var/lib/garage}
             type: DirectoryOrCreate
+---
+# Slot 4: instance name and host are separate variables, so it can run as a
+# second Garage instance on a machine that already hosts another slot (on a
+# different disk).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garage-${garage_node4_name}
+  namespace: ${garage_namespace}
+  labels:
+    app.kubernetes.io/name: garage
+    garage-node: ${garage_node4_name}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: garage
+      garage-node: ${garage_node4_name}
+  template:
+    metadata:
+      # Scraped by Alloy's annotationAutodiscovery (POD annotations - that is
+      # what the k8s-monitoring chart watches). There are no ServiceMonitor or
+      # PodMonitor CRDs in this cluster, so annotations are the only mechanism.
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3903"
+        prometheus.io/path: /metrics
+      labels:
+        app.kubernetes.io/name: garage
+        garage-node: ${garage_node4_name}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: ${garage_node4_host}
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+      initContainers:
+        - name: render-config
+          image: ${garage_init_image:=harbor.h4xx.io/proxy-docker/library/busybox:1.37.0}
+          command:
+            - /bin/sh
+            - -ceu
+            - |
+              cp /config/garage.toml /etc/garage/garage.toml
+              printf '\nrpc_public_addr = "%s"\n' "$${RPC_PUBLIC_ADDR}" >> /etc/garage/garage.toml
+          env:
+            - name: RPC_PUBLIC_ADDR
+              value: garage-${garage_node4_name}.${garage_namespace}.svc.cluster.local:3901
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            - { name: rendered, mountPath: /etc/garage }
+      containers:
+        - name: garage
+          image: ${garage_image:=harbor.h4xx.io/proxy-docker/dxflrs/garage:v2.3.0}
+          command: ["/garage"]
+          args: ["-c", "/etc/garage/garage.toml", "server"]
+          # Explicit env instead of envFrom on the whole secret, specifically so
+          # GARAGE_METRICS_TOKEN is NOT injected. Garage only protects /metrics
+          # when metrics_token is set (or metrics_require_token = true), and
+          # Alloy's annotation autodiscovery cannot send an Authorization
+          # header - so with the token set, Garage was simply unmonitored.
+          # admin_token is independent and still guards every admin function on
+          # the same port; only /metrics becomes open, matching every other
+          # exporter in this cluster.
+          env:
+            - name: GARAGE_RPC_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ${garage_secrets_name:=garage-secrets}
+                  key: GARAGE_RPC_SECRET
+            - name: GARAGE_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ${garage_secrets_name:=garage-secrets}
+                  key: GARAGE_ADMIN_TOKEN
+          ports:
+            - { name: s3, containerPort: 3900 }
+            - { name: rpc, containerPort: 3901 }
+            - { name: admin, containerPort: 3903 }
+          volumeMounts:
+            - { name: rendered, mountPath: /etc/garage }
+            - { name: data, mountPath: /var/lib/garage }
+          readinessProbe:
+            tcpSocket: { port: s3 }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: rpc }
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: ${garage_requests_cpu:=100m}
+              memory: ${garage_requests_memory:=256Mi}
+            limits:
+              memory: ${garage_limits_memory:=1536Mi}
+      volumes:
+        - name: config
+          configMap:
+            name: garage-config
+        - name: rendered
+          emptyDir: {}
+        - name: data
+          hostPath:
+            path: ${garage_node4_path}
+            type: DirectoryOrCreate
