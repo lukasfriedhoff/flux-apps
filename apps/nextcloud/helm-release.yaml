@@ -1351,6 +1351,11 @@ spec:
           enable_custom_app_if_present nextpod /var/www/html/custom_apps/nextpod/appinfo/info.xml || true
           enable_custom_app_if_present previewgenerator /var/www/html/custom_apps/previewgenerator/appinfo/info.xml || true
           enable_custom_app_if_present tasks /var/www/html/custom_apps/tasks/appinfo/info.xml || true
+          # Seeded since the cutover prep but never enabled by this hook, so they
+          # sat disabled until 2026-12-12.
+          enable_custom_app_if_present notes /var/www/html/custom_apps/notes/appinfo/info.xml || true
+          enable_custom_app_if_present drawio /var/www/html/custom_apps/drawio/appinfo/info.xml || true
+          enable_custom_app_if_present integration_paperless /var/www/html/custom_apps/integration_paperless/appinfo/info.xml || true
           ensure_app_enabled serverinfo
           if enable_custom_app_if_present richdocuments /var/www/html/custom_apps/richdocuments/appinfo/info.xml; then
             occ_safe app:disable -n richdocumentscode
