@@ -62,6 +62,45 @@ spec:
               memory: 64Mi
             limits:
               memory: 512Mi
+        # The scanner writes files with sub-second mtimes. Nextcloud's SMB
+        # external storage then sees the second truncated in one place and
+        # rounded in another, treats the file as changed on every scan and
+        # hands out a new etag each time, so desktop clients re-download the
+        # same scans every few seconds, forever (2026-12-14). Truncating the
+        # mtime to a whole second ends that. Files younger than 20 s are left
+        # alone so an upload in progress is never touched. Sidecar, not a
+        # CronJob: the PVC is ReadWriteOnce.
+        - name: mtime-truncate
+          image: ghcr.io/servercontainers/samba:${smb_image_tag:=smbd-only-a3.24.2-s4.23.8-r0}
+          command:
+            - /bin/sh
+            - -c
+            - |
+              while true; do
+                now=$(date +%s)
+                find /shares/scan /shares/kiosk_scan -type f | while IFS= read -r f; do
+                  s=$(stat -c %Y "$f") || continue
+                  [ $((now - s)) -gt 20 ] || continue
+                  case "$(stat -c %y "$f")" in
+                    *.000000000*) ;;
+                    *) touch -m -d "@$s" "$f" && echo "truncated mtime: $f" ;;
+                  esac
+                done
+                sleep 15
+              done
+          volumeMounts:
+            - name: shares
+              mountPath: /shares/scan
+              subPath: scan
+            - name: shares
+              mountPath: /shares/kiosk_scan
+              subPath: kiosk_scan
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
       volumes:
         - name: shares
           persistentVolumeClaim:
