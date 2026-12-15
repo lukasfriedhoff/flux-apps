@@ -4,7 +4,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: stalwart-apply-${stalwart_plan_revision:=8}
+  name: stalwart-apply-${stalwart_plan_revision:=9}
   namespace: mail
 spec:
   backoffLimit: 10

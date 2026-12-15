@@ -44,6 +44,11 @@
 #    mailpit used to be.
 #  - The bootstrap Log tracer has no path (logs went nowhere); the Stdout
 #    tracer makes `kubectl logs` / Loki useful.
+#  - The http listener saw traefik's pod IP as the client, so internet
+#    scanners hitting mail.hackimpott.de got TRAEFIK auto-banned ("Excessive
+#    port scanning attempts") and the web UI answered 502 (2026-12-14).
+#    Http.useXForwarded + an AllowedIp for the pod CIDR stop that. A ban
+#    already in place stays until its BlockedIp object is deleted.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -57,6 +62,8 @@ data:
     {"@type":"update","object":"Authentication","value":{"directoryId":"#dir-lldap"}}
     {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"lst-smtp":{"name":"smtp","bind":{"[::]:25":true},"protocol":"smtp","overrideProxyTrustedNetworks":{"${stalwart_proxy_trusted_cidr:=10.42.0.0/16}":true}}}}
     {"@type":"update","object":"SystemSettings","value":{"defaultHostname":"${stalwart_mail_hostname:=mail.hackimpott.de}","defaultDomainId":"#dom-hackimpott"}}
+    {"@type":"update","object":"Http","value":{"useXForwarded":true}}
+    {"@type":"upsert","object":"AllowedIp","matchOn":["address"],"value":{"ip-pod-cidr":{"address":"${stalwart_proxy_trusted_cidr:=10.42.0.0/16}","reason":"cluster pods (traefik, haproxy) - never auto-ban the ingress"}}}
     {"@type":"update","object":"MtaStageConnect","value":{"hostname":{"match":{},"else":"'${stalwart_mail_hostname:=mail.hackimpott.de}'"},"smtpGreeting":{"match":{},"else":"'${stalwart_mail_hostname:=mail.hackimpott.de} ESMTP'"}}}
     {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-postmaster-hackimpott":{"name":"postmaster","domainId":"#dom-hackimpott","description":"postmaster@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@hackimpott.de}":true}}}}
     {"@type":"upsert","object":"MailingList","matchOn":["description"],"value":{"ml-abuse-hackimpott":{"name":"abuse","domainId":"#dom-hackimpott","description":"abuse@hackimpott.de role address","recipients":{"${stalwart_postmaster_recipient:=lukasf@hackimpott.de}":true}}}}
