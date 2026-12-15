@@ -143,6 +143,33 @@ spec:
             tcpSocket:
               port: http
             periodSeconds: 20
+        # pretalx's image has no nginx and gunicorn does not serve uploads, so
+        # every uploaded file (event header, logos, speaker avatars, talk
+        # resources) answered 404 until this sidecar existed (2026-12-15).
+        # It serves /data/media read-only; the Ingress routes /media to it.
+        - name: media
+          image: ${pretalx_media_image:=harbor.h4xx.io/proxy-docker/nginxinc/nginx-unprivileged:stable-alpine}
+          ports:
+            - name: media
+              containerPort: 8080
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: media-nginx
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: media
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
         - name: taskworker
           image: docker.io/pretalx/standalone:${pretalx_image_tag:=v2026.2.1}
           # Bypass the entrypoint (its taskworker mode hardcodes celery with
@@ -231,6 +258,36 @@ spec:
             limits:
               memory: ${pretalx_task_limits_memory:=1536Mi}
       volumes:
+        - name: media-nginx
+          configMap:
+            name: pretalx-media-nginx
         - name: data
           persistentVolumeClaim:
             claimName: pretalx-data
+---
+# Uploads come from the public (speakers), so nothing but plain images is
+# rendered inline: everything else downloads, and no file may run script.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pretalx-media-nginx
+  namespace: pretalx
+data:
+  default.conf: |
+    map $uri $media_disposition {
+      default "attachment";
+      "~*\.(png|jpe?g|gif|webp|avif|ico)$" "inline";
+    }
+    server {
+      listen 8080;
+      server_tokens off;
+      location = /healthz { access_log off; return 200 "ok"; }
+      location /media/ {
+        root /data;
+        expires 7d;
+        add_header Content-Disposition $media_disposition always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Content-Security-Policy "default-src 'none'; sandbox" always;
+      }
+      location / { return 404; }
+    }

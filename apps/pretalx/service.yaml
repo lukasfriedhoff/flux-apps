@@ -10,3 +10,6 @@ spec:
     - name: http
       port: 80
       targetPort: http
+    - name: media
+      port: 8080
+      targetPort: media

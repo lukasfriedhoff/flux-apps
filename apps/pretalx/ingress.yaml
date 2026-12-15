@@ -22,6 +22,14 @@ spec:
     - host: ${pretalx_url_host:=cfp.hackimpott.de}
       http:
         paths:
+          # Uploaded files: served by the nginx sidecar, not by gunicorn.
+          - path: /media
+            pathType: Prefix
+            backend:
+              service:
+                name: pretalx
+                port:
+                  number: 8080
           - path: /
             pathType: Prefix
             backend:
