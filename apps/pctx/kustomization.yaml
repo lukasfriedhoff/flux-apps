@@ -1,0 +1,10 @@
+# pctx (Port of Context) — Code Mode gateway: aggregates upstream MCP servers
+# behind one /mcp endpoint; clients send TypeScript that runs in pctx's Deno
+# sandbox and calls upstream tools as typed functions, keeping tool schemas
+# and intermediate results out of the model context.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml

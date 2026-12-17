@@ -1,0 +1,21 @@
+# LAN-only exposure. The pctx MCP endpoint is unauthenticated upstream, so it
+# gets a MetalLB VIP and nothing else: no Ingress, no external-dns record,
+# never the cloudflared tunnel. Clients (opencode on the personal
+# workstations) reach http://<pctx_vip>:8080/mcp on the LAN or over WireGuard.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pctx
+  namespace: pctx
+  labels:
+    app.kubernetes.io/name: pctx
+  annotations:
+    metallb.io/loadBalancerIPs: ${pctx_vip:=10.3.20.49}
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: pctx
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

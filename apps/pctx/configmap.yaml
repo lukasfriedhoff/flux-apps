@@ -1,0 +1,24 @@
+# pctx configuration. The servers list is deliberately empty for the first
+# iteration: with no upstreams pctx still provides the sandboxed Code Mode
+# runtime (model-written TypeScript runs in pctx's Deno sandbox). Add upstream
+# MCP servers as name+url (HTTP) or name+command (stdio, runs inside this
+# pod). Never inline secret values — pctx reads env references (upstream
+# docs/config.md), and those env vars belong in a SOPS-managed Secret injected
+# via the Deployment, not in this repo.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pctx-config
+  namespace: pctx
+data:
+  pctx.json: |
+    {
+      "name": "homelab-pctx",
+      "description": "Homelab Code Mode gateway for MCP servers",
+      "logger": {
+        "enabled": true,
+        "level": "info",
+        "format": "compact"
+      },
+      "servers": []
+    }
