@@ -20,6 +20,12 @@ data:
   # with "io_setup() failed (11)". haproxy uses epoll only. Long client/server
   # timeouts keep streamable-HTTP/SSE sessions alive.
   haproxy.cfg: |
+    global
+      # Without an explicit cap haproxy auto-sizes maxconn from the fd limit
+      # (524k here), pre-allocates buffers for it and is OOMKilled against the
+      # container memory limit before serving a single request.
+      maxconn 256
+
     defaults
       mode http
       timeout connect 5s
