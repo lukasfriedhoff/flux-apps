@@ -1,10 +1,11 @@
-# pctx configuration. The servers list is deliberately empty for the first
-# iteration: with no upstreams pctx still provides the sandboxed Code Mode
-# runtime (model-written TypeScript runs in pctx's Deno sandbox). Add upstream
-# MCP servers as name+url (HTTP) or name+command (stdio, runs inside this
-# pod). Never inline secret values — pctx reads env references (upstream
-# docs/config.md), and those env vars belong in a SOPS-managed Secret injected
-# via the Deployment, not in this repo.
+# pctx configuration. pctx refuses to start with an empty servers list
+# ("No upstream MCP servers configured"), so the reference memory server is
+# the permanent floor: harmless (in-pod, in-memory KV, shared between
+# clients as a scratch space) and version-pinned. Add further upstream MCP
+# servers as name+url (HTTP) or name+command (stdio, runs inside this pod).
+# Never inline secret values — pctx reads env references (upstream
+# docs/config.md), and those env vars belong in a SOPS-managed Secret
+# injected via the Deployment, not in this repo.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -20,5 +21,11 @@ data:
         "level": "info",
         "format": "compact"
       },
-      "servers": []
+      "servers": [
+        {
+          "name": "memory",
+          "command": "npx",
+          "args": ["-y", "@modelcontextprotocol/server-memory@2.2.4"]
+        }
+      ]
     }
