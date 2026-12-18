@@ -35,6 +35,12 @@ is_exempt() {
     # Reached over SSH via the cloudflared tunnel (ssh:// service), not HTTP,
     # so an HTTP probe cannot express its health.
     nix-builder) return 0 ;;
+    # Not an ingress host: pretix/pretalx reach their SMTP relay as
+    # stalwart.mail.svc.cluster.local, and the host-var resolver strips the
+    # domain down to this prefix. Stalwart's HTTP face (mail.hackimpott.de)
+    # rides the ionos1 path, not ${public_host_suffix}, so it is outside this
+    # check either way.
+    stalwart) return 0 ;;
     # Not a service host: a path-scoped Traefik route for Matrix login
     # compat that rides on an existing host (the apex in homelab). The
     # default is an unroutable sentinel so the route stays unmatched until a

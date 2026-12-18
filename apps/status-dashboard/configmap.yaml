@@ -337,6 +337,21 @@ data:
         interval: 1m
         conditions:
           - "[STATUS] < 500"
+      - name: Android Emulator
+        group: Apps
+        # Behind Authelia: an auth challenge (401/302) still proves the pod
+        # and routing are alive; only a 5xx means the emulator is down.
+        url: https://${android_emulator_host:=android}${public_host_suffix}.${delegating_domain}/
+        interval: 1m
+        conditions:
+          - "[STATUS] < 500"
+      - name: Dating Automation
+        group: Apps
+        # Behind Authelia, same shape as the Android Emulator probe above.
+        url: https://${dating_automation_web_host:=dating}${public_host_suffix}.${delegating_domain}/
+        interval: 1m
+        conditions:
+          - "[STATUS] < 500"
       - name: pretix
         group: Events
         url: https://${pretix_url_host:=tickets.hackimpott.de}/healthcheck/
