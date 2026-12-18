@@ -71,15 +71,19 @@ spec:
               memory: 256Mi
             limits:
               memory: 1Gi
+        # haproxy, not nginx: Longhorn keeps srv9 at the kernel's
+        # fs.aio-max-nr ceiling and every nginx worker died on io_setup()
+        # EAGAIN; haproxy needs no AIO contexts. Same image line as
+        # ddnss-ingress.
         - name: host-rewrite
-          image: docker.io/nginxinc/nginx-unprivileged:1.29-alpine
+          image: docker.io/library/haproxy:3.4-alpine
           ports:
             - name: http
               containerPort: 8080
           volumeMounts:
             - name: config
-              mountPath: /etc/nginx/conf.d/default.conf
-              subPath: nginx.conf
+              mountPath: /usr/local/etc/haproxy/haproxy.cfg
+              subPath: haproxy.cfg
               readOnly: true
           readinessProbe:
             tcpSocket:
