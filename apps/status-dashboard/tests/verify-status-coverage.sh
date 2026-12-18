@@ -35,12 +35,6 @@ is_exempt() {
     # Reached over SSH via the cloudflared tunnel (ssh:// service), not HTTP,
     # so an HTTP probe cannot express its health.
     nix-builder) return 0 ;;
-    # Not an ingress host: pretix/pretalx reach their SMTP relay as
-    # stalwart.mail.svc.cluster.local, and the host-var resolver strips the
-    # domain down to this prefix. Stalwart's HTTP face (mail.hackimpott.de)
-    # rides the ionos1 path, not ${public_host_suffix}, so it is outside this
-    # check either way.
-    stalwart) return 0 ;;
     # Not a service host: a path-scoped Traefik route for Matrix login
     # compat that rides on an existing host (the apex in homelab). The
     # default is an unroutable sentinel so the route stays unmatched until a
@@ -77,13 +71,16 @@ routes=$(
 )
 [ -n "$routes" ] || fail "found no public ingress hosts"
 
-monitored=$(
-  yq -r '.data."config.yaml"' "$config_file" |
-    grep -E '^[[:space:]]+url: https://' |
-    sed -E 's|^.*https://([^/]+).*|\1|' |
-    flux envsubst --strict | sort -u
+# Reject repeated public URLs before collapsing them to hosts. Different
+# health paths on a single host can intentionally have separate probes.
+urls=$(
+  yq -r '.data."config.yaml" | from_yaml | .endpoints[].url' "$config_file" |
+    grep '^https://' | flux envsubst --strict | sort
 )
-[ -n "$monitored" ] || fail "status dashboard lists no HTTPS endpoints"
+[ -n "$urls" ] || fail "status dashboard lists no HTTPS endpoints"
+duplicates=$(uniq -d <<< "$urls")
+[ -z "$duplicates" ] || fail "duplicate HTTPS probes: $duplicates"
+monitored=$(sed -E 's|^https://([^/]+).*|\1|' <<< "$urls" | sort -u)
 
 missing=()
 while IFS= read -r host; do

@@ -124,8 +124,16 @@ spec:
                     # Scoped to one volume's locks/ dir, so each call is a tiny
                     # listing rather than a walk of the entire backupstore.
                     dir="bt/$bucket/backupstore/volumes/$prefix/$vol/locks"
-                    if ! mc find "$dir" --name '*.lck' --older-than "$AGE" > /state/locks.txt; then
+                    # S3 has no directory object for an empty prefix. mc find
+                    # stats it and fails, but mc ls can confirm an empty list.
+                    if ! mc ls "$dir/" > /state/entries.txt; then
                       echo "[lock-reaper] FAILED to list $dir" >&2
+                      errors=$((errors+1))
+                      continue
+                    fi
+                    [ -s /state/entries.txt ] || continue
+                    if ! mc find "$dir/" --name '*.lck' --older-than "$AGE" > /state/locks.txt; then
+                      echo "[lock-reaper] FAILED to find stale locks in $dir" >&2
                       errors=$((errors+1))
                       continue
                     fi
