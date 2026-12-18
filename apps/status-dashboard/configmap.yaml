@@ -374,6 +374,82 @@ data:
           ignore-redirect: true
         conditions:
           - "[STATUS] == 301"
+      - name: Nextcloud (ddnss)
+        group: Core
+        url: https://nextcloud.h4.ddnss.org/status.php
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+      - name: Nextcloud (ddnss apex)
+        group: Core
+        url: https://h4.ddnss.org/status.php
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+      - name: Kiosk (ddnss)
+        group: Tools
+        url: https://kiosk.h4.ddnss.org/
+        interval: 1m
+        conditions:
+          - "[STATUS] < 500"
+      - name: Android emulator
+        group: Tools
+        url: https://${android_emulator_host:=android}${public_host_suffix}.${delegating_domain}/
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] < 500"
+          - "[STATUS] != 404"
+      - name: Dating automation
+        group: Tools
+        url: https://${dating_automation_web_host:=dating}${public_host_suffix}.${delegating_domain}/
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] < 500"
+          - "[STATUS] != 404"
+      - name: Stalwart
+        group: Core
+        url: https://${stalwart_mail_hostname:=mail.hackimpott.de}/
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] < 500"
+      - name: pretix (tickets alias)
+        group: Events
+        url: https://${pretix_alias_host:=tickets}${public_host_suffix}.${delegating_domain}/
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 301"
+      - name: pretalx (cfp alias)
+        group: Events
+        url: https://${pretalx_alias_host:=cfp}${public_host_suffix}.${delegating_domain}/
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 301"
+      - name: pretix (event domain)
+        group: Events
+        url: https://${pretix_event_alias_host:=pretix.hackimpott.de}/
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] < 500"
+      - name: pretalx (event domain)
+        group: Events
+        url: https://${pretalx_event_alias_host:=pretalx.hackimpott.de}/
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 301"
       - name: Mailpit
         group: Events
         # Behind Authelia: an auth challenge (401/302) still proves the pod

@@ -50,7 +50,7 @@ spec:
         s3:
           # Migrated MinIO -> Garage 2026-10-23 (data rclone-synced, 303k objects).
           # Mimir + Tempo already use Garage; this was the last MinIO consumer.
-          endpoint: ${garage_s3_endpoint}
+          endpoint: ${monitoring_s3_endpoint:=garage.object-storage.svc.cluster.local:3900}
           region: ${object_storage_region}
           s3ForcePathStyle: ${object_storage_force_path_style}
           insecure: ${object_storage_insecure}

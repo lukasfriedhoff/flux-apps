@@ -4,6 +4,10 @@ metadata:
   name: base-config
   namespace: flux-system
 data:
+  authelia_backend_type: "ldap"
+  authelia_backend_settings: 'implementation: lldap, address: "ldap://lldap.lldap.svc.cluster.local:3890", base_dn: "dc=example,dc=org", user: "uid=admin,ou=people,dc=example,dc=org"'
+  authelia_password_reset_disabled: "false"
+  authelia_ldap_password_optional: "false"
   authelia_postgres_instances: "1"
   authelia_smtp_address: "submission://posteo.de:587"
   authelia_smtp_startup_check_address: "h4xx@posteo.de"

@@ -18,19 +18,12 @@ data:
 
     theme: dark
     authentication_backend:
-      # Migrated from the static file backend to LLDAP (2026-09-11) for
-      # web-based user management + self-service password reset. The file
-      # users_database.yml is still mounted (see helm-release extraVolumes) so
-      # reverting this block to `file:` is an instant rollback.
       password_reset:
-        disable: false
+        # File-backed users are mounted from a read-only Secret.
+        disable: ${authelia_password_reset_disabled:=false}
       refresh_interval: 1m
-      ldap:
-        implementation: lldap
-        address: 'ldap://lldap.lldap.svc.cluster.local:3890'
-        base_dn: 'dc=h4xx,dc=io'
-        user: 'uid=admin,ou=people,dc=h4xx,dc=io'
-        # password via AUTHELIA_AUTHENTICATION_BACKEND_LDAP_PASSWORD (secret authelia-ldap)
+      # Keep the backend settings on one line for Flux substitution.
+      ${authelia_backend_type:=ldap}: {${authelia_backend_settings:=implementation: lldap, address: "ldap://lldap.lldap.svc.cluster.local:3890", base_dn: "dc=h4xx,dc=io", user: "uid=admin,ou=people,dc=h4xx,dc=io"}}
 
     definitions:
       user_attributes:

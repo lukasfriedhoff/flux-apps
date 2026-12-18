@@ -80,6 +80,10 @@ spec:
                 - -c
                 - |
                   set -eu
+                  minimum='${longhorn_backup_min_volumes:=1}'
+                  case "$minimum" in
+                    ''|*[!0-9]*) echo "invalid minimum volume count" >&2; exit 1 ;;
+                  esac
 
                   # Only volumes actually opted IN to the backup group count.
                   # Caches excluded by d9a2c68 carry the label value
@@ -105,22 +109,30 @@ spec:
                             "recurring-job-group.longhorn.io/default"
                           ] == "enabled"))
                         | map(.metadata.name)) as $enabled
+                      | ($v[0].items | map(select(.metadata.labels["recurring-job-group.longhorn.io/default"] != "disabled"
+                          and .metadata.labels["recurring-job-group.longhorn.io/default"] != "enabled")) | length) as $unknown
                       | ($enabled
                         | map(select(
                             ($last[.] // "") == ""
                             or (now - ($last[.] | fromdateiso8601)) > $max
                           ))) as $stale
-                      | "\($stale | length) \($enabled | length) \($stale | join(" "))"')
+                      | "\($stale | length) \($enabled | length) \($unknown) \($stale | join(" "))"')
 
                   set -- $RESULT
                   STALE=$1
                   TOTAL=$2
-                  shift 2
+                  UNKNOWN=$3
+                  shift 3
                   STALE_NAMES="$*"
 
                   echo "enabled volumes: $TOTAL"
                   echo "with no backup newer than 36h: $STALE"
 
+                  echo "volumes without an explicit backup policy: $UNKNOWN"
+                  if [ "$TOTAL" -lt "$minimum" ]; then
+                    echo "FAIL: expected at least $minimum enabled backup volumes." >&2
+                    exit 1
+                  fi
                   if [ "$STALE" -gt 0 ]; then
                     echo "FAIL: Longhorn volume backups are stale." >&2
                     echo "stale volumes: $STALE_NAMES" >&2
