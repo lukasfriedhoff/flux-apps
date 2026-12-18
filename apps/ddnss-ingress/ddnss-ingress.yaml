@@ -13,6 +13,8 @@ kind: Deployment
 metadata:
   name: ddnss-ingress
   namespace: ${ddnss_ingress_namespace:=ddnss-ingress}
+  annotations:
+    reloader.stakater.com/auto: "true"
   labels:
     app.kubernetes.io/name: ddnss-ingress
 spec:
@@ -92,6 +94,12 @@ data:
   haproxy.cfg: |
     global
       maxconn 2048
+    resolvers cluster_dns
+      parse-resolv-conf
+      timeout resolve 1s
+      timeout retry 1s
+      hold nx 5s
+      hold valid 10s
     defaults
       mode tcp
       timeout connect 10s
@@ -130,7 +138,7 @@ data:
     backend stalwart_smtp
       timeout server 600s
       # init-addr none: a missing mail Service must never stop the web path.
-      server stalwart stalwart.mail.svc.cluster.local:25 init-addr last,libc,none
+      server stalwart stalwart.mail.svc.cluster.local:25 resolvers cluster_dns resolve-prefer ipv4 init-addr last,none
     # Mail clients (IMAPS, submission, submissions): ionos1 haproxy binds
     # the PUBLIC IP :993/:587/:465 (maddy keeps 10.172.0.1:587 for the
     # relay path) and sends here with PROXY v2 on 10xxx ports - :587 in this
@@ -142,21 +150,21 @@ data:
       default_backend stalwart_imaps
     backend stalwart_imaps
       timeout server 1800s
-      server stalwart stalwart.mail.svc.cluster.local:10993 init-addr last,libc,none
+      server stalwart stalwart.mail.svc.cluster.local:10993 resolvers cluster_dns resolve-prefer ipv4 init-addr last,none
     frontend submission_in
       bind :10587
       timeout client 600s
       default_backend stalwart_submission
     backend stalwart_submission
       timeout server 600s
-      server stalwart stalwart.mail.svc.cluster.local:10587 init-addr last,libc,none
+      server stalwart stalwart.mail.svc.cluster.local:10587 resolvers cluster_dns resolve-prefer ipv4 init-addr last,none
     frontend submissions_in
       bind :10465
       timeout client 600s
       default_backend stalwart_submissions
     backend stalwart_submissions
       timeout server 600s
-      server stalwart stalwart.mail.svc.cluster.local:10465 init-addr last,libc,none
+      server stalwart stalwart.mail.svc.cluster.local:10465 resolvers cluster_dns resolve-prefer ipv4 init-addr last,none
 ---
 # In-cluster entry point for the outbound mail relay path above.
 apiVersion: v1

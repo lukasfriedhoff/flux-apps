@@ -25,6 +25,7 @@ data:
   monitoring_mimir_blocks_bucket: "homelab-mimir-blocks"
   monitoring_mimir_ruler_bucket: "homelab-mimir-ruler"
   monitoring_s3_values_secret_name: "monitoring-s3-values"
+  monitoring_s3_endpoint: "s3.object-storage.svc.cluster.local:9000"
   object_storage_endpoint: "srv1.lab.h4xx.io:7480"
   object_storage_force_path_style: "true"
   object_storage_insecure: "true"

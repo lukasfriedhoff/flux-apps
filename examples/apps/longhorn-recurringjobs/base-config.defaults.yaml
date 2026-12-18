@@ -14,9 +14,10 @@ data:
   longhorn_recurring_backup_concurrency: "2"
   # Hourly reaper for orphaned backupstore locks (see lock-reaper-cronjob.yaml).
   longhorn_lock_reaper_cron: "25 * * * *"
-  longhorn_lock_max_age: "6h"
-  longhorn_backup_bucket: "homelab-longhorn-backups"
-  longhorn_backup_credential_secret: "longhorn-backup-target"
+  longhorn_lock_max_age: "30m"
+  longhorn_backup_min_volumes: "1"
+  longhorn_backup_target: "s3://example-longhorn-backups@us-east-1/"
+  longhorn_backup_target_credential_secret_name: "longhorn-backup-target"
   # Snapshot retention - without this, volumes hit the 250 cap and
   # silently stop backing up entirely.
   longhorn_recurring_snapshot_cleanup_cron: "0 1 * * *"

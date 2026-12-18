@@ -16,6 +16,7 @@ if ! yq --version 2>&1 | grep -q 'mikefarah'; then
 fi
 
 ./scripts/verify-app-manifests.sh
+bash ./scripts/verify-backup-jobs.sh
 ./apps/authelia/tests/verify-oidc-redirects.sh
 ./apps/monitoring/tests/verify-alerts.sh
 ./apps/monitoring/tests/verify-dashboards.sh

@@ -170,6 +170,7 @@ spec:
           valueFrom:
             secretKeyRef:
               name: authelia-ldap
+              optional: ${authelia_ldap_password_optional:=false}
               key: password
       extraVolumeMounts:
         - name: authelia-users

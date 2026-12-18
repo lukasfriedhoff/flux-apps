@@ -101,37 +101,52 @@ spec:
                 - /bin/sh
                 - -ceu
                 - |
+                  # Bootstrap and cleanup must agree on both bucket and credentials.
+                  # Only bucket-root S3 targets have the layout used below.
+                  if ! printf '%s\n' "$LONGHORN_BACKUP_TARGET" | grep -Eq '^s3://[a-z0-9][a-z0-9.-]*@[a-zA-Z0-9-]+/$'; then
+                    echo "[lock-reaper] expected s3://bucket@region/" >&2
+                    exit 1
+                  fi
+                  target="$${LONGHORN_BACKUP_TARGET#s3://}"
+                  bucket="$${target%%@*}"
                   mc alias set bt "$AWS_ENDPOINTS" "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" >/dev/null
-                  # Note the doubled dollar. Flux envsubst runs over this
-                  # manifest and replaces any unescaped brace-form variable it
-                  # does not know with an EMPTY string. That silently broke this
-                  # job: the find ran against "bt//backupstore/volumes" with no
-                  # bucket, matched nothing, and exited 0 in six seconds while 11
-                  # stale locks sat untouched.
                   AGE="$${LOCK_MAX_AGE:-30m}"
                   echo "[lock-reaper] removing *.lck older than $AGE (skipping busy volumes)"
-                  n=0 skipped=0 checked=0
+                  n=0 skipped=0 checked=0 errors=0
                   while read -r vol prefix; do
                     [ -n "$vol" ] || continue
-                    if grep -qxF "$vol" /state/busy-volumes.txt 2>/dev/null; then
+                    if grep -qxF "$vol" /state/busy-volumes.txt; then
                       skipped=$((skipped+1)); continue
+                    elif [ "$?" -ne 1 ]; then
+                      exit 1
                     fi
                     checked=$((checked+1))
                     # Scoped to one volume's locks/ dir, so each call is a tiny
                     # listing rather than a walk of the entire backupstore.
-                    for f in $(mc find "bt/$${BACKUP_BUCKET}/backupstore/volumes/$prefix/$vol/locks" \
-                                 --name '*.lck' --older-than "$AGE" 2>/dev/null); do
-                      if mc rm --recursive --force "$f" >/dev/null 2>&1; then
+                    dir="bt/$bucket/backupstore/volumes/$prefix/$vol/locks"
+                    if ! mc find "$dir" --name '*.lck' --older-than "$AGE" > /state/locks.txt; then
+                      echo "[lock-reaper] FAILED to list $dir" >&2
+                      errors=$((errors+1))
+                      continue
+                    fi
+                    while IFS= read -r f; do
+                      case "$f" in
+                        "$dir"/*.lck) ;;
+                        *) echo "[lock-reaper] unexpected lock path" >&2; exit 1 ;;
+                      esac
+                      if mc rm "$f" >/dev/null; then
                         echo "[lock-reaper] removed $f"; n=$((n+1))
                       else
+                        errors=$((errors+1))
                         echo "[lock-reaper] FAILED to remove $f" >&2
                       fi
-                    done
+                    done < /state/locks.txt
                   done < /state/volume-paths.txt
-                  echo "[lock-reaper] checked $checked volume(s), removed $n stale lock(s), skipped $skipped busy"
+                  echo "[lock-reaper] checked $checked volume(s), removed $n stale lock(s), skipped $skipped busy, $errors errors"
+                  [ "$errors" -eq 0 ]
               env:
-                - name: BACKUP_BUCKET
-                  value: ${longhorn_backup_bucket:=homelab-longhorn-backups}
+                - name: LONGHORN_BACKUP_TARGET
+                  value: ${longhorn_backup_target:=}
                 - name: LOCK_MAX_AGE
                   value: ${quote}${longhorn_lock_max_age:=30m}${quote}
               volumeMounts:
@@ -139,7 +154,7 @@ spec:
                   mountPath: /state
               envFrom:
                 - secretRef:
-                    name: ${longhorn_backup_credential_secret:=longhorn-backup-target}
+                    name: ${longhorn_backup_target_credential_secret_name:=longhorn-backup-target}
               resources:
                 requests:
                   cpu: 25m
