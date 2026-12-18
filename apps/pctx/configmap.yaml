@@ -12,6 +12,24 @@ metadata:
   name: pctx-config
   namespace: pctx
 data:
+  # Served by the host-rewrite nginx sidecar: rmcp (pctx's MCP server) only
+  # accepts localhost-ish Host headers and pctx has no allowlist knob, so the
+  # sidecar rewrites Host for clients arriving via the LAN VIP. Buffering off
+  # and long timeouts keep streamable-HTTP/SSE sessions alive.
+  nginx.conf: |
+    server {
+      listen 8080;
+      location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host localhost;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+      }
+    }
   pctx.json: |
     {
       "name": "homelab-pctx",
