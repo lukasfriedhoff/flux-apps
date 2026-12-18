@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: base-config
+  namespace: flux-system
+data:
+  pctx_suspend: "true"
+  # npm version of @portofcontext/pctx installed at pod start (content pin).
+  pctx_version: "1.0.0"
+  # MetalLB VIP for the UNAUTHENTICATED MCP endpoint — LAN/WireGuard only,
+  # never behind the cloudflared tunnel or any public path.
+  pctx_vip: "10.3.20.49"
