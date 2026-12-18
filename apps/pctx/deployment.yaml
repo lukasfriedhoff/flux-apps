@@ -51,19 +51,22 @@ spec:
             runAsUser: 1000
             runAsGroup: 1000
             allowPrivilegeEscalation: false
+          # Exec probes, not tcpSocket: kubelet TCP probes dial the POD IP,
+          # and pctx deliberately binds 127.0.0.1 only (the haproxy sidecar
+          # owns the pod port) - a tcpSocket probe can never succeed here.
           startupProbe:
-            tcpSocket:
-              port: 8081
+            exec:
+              command: ["/bin/sh", "-c", "node -e \"const s=require('net').connect(8081,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),3000)\""]
             periodSeconds: 5
             # First start runs the npm install; allow a few minutes.
             failureThreshold: 60
           readinessProbe:
-            tcpSocket:
-              port: 8081
+            exec:
+              command: ["/bin/sh", "-c", "node -e \"const s=require('net').connect(8081,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),3000)\""]
             periodSeconds: 10
           livenessProbe:
-            tcpSocket:
-              port: 8081
+            exec:
+              command: ["/bin/sh", "-c", "node -e \"const s=require('net').connect(8081,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),3000)\""]
             periodSeconds: 30
           resources:
             requests:
