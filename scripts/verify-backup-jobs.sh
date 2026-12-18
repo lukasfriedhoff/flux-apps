@@ -22,11 +22,21 @@ kubectl() {
 mc() {
   case "$1" in
     alias) return 0 ;;
-    find)
-      [[ "$2" == bt/test-bucket/backupstore/volumes/ab/cd/vol/locks ]] || return 1
-      if [[ "$scenario" != empty ]]; then echo "$2/lock-1.lck"; fi
+    ls)
+      [[ "$2" == bt/test-bucket/backupstore/volumes/ab/cd/vol/locks/ ]] || return 1
+      if [[ "$scenario" == empty ]]; then return 0; fi
+      echo "lock-1.lck"
       [[ "$scenario" != list-error ]] ;;
+    find)
+      echo "$2" >> "$work/finds"
+      [[ "$2" == bt/test-bucket/backupstore/volumes/ab/cd/vol/locks/ ]] || return 1
+      [[ $# == 6 && "$3" == --name && "$4" == '*.lck' && "$5" == --older-than && "$6" == 30m ]] || return 1
+      # Real mc find exits 1 on missing prefixes even when the bucket is healthy.
+      if [[ "$scenario" == empty ]]; then return 1; fi
+      if [[ "$scenario" != fresh ]]; then echo "${2}lock-1.lck"; fi
+      [[ "$scenario" != find-error ]] ;;
     rm)
+      [[ "$2" == bt/test-bucket/backupstore/volumes/ab/cd/vol/locks/lock-1.lck ]] || return 1
       echo "$2" >> "$work/removed"
       [[ "$scenario" != remove-error ]] ;;
     *) return 1 ;;
@@ -52,11 +62,17 @@ expect pass "$freshness"
 
 export AWS_ENDPOINTS=mock AWS_ACCESS_KEY_ID=mock AWS_SECRET_ACCESS_KEY=mock
 export LONGHORN_BACKUP_TARGET=s3://test-bucket@us-east-1/
+export LOCK_MAX_AGE=30m
 echo 'vol ab/cd' > "$work/volume-paths.txt"
 : > "$work/busy-volumes.txt"
 export scenario=empty
 expect pass "$reaper"
 scenario=list-error
+expect fail "$reaper"
+[[ ! -e "$work/finds" && ! -e "$work/removed" ]]
+scenario=fresh
+expect pass "$reaper"
+scenario=find-error
 expect fail "$reaper"
 [[ ! -e "$work/removed" ]]
 scenario=remove-error
