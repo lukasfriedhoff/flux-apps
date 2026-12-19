@@ -137,6 +137,13 @@ spec:
                     secretKeyRef:
                       name: ${dating_automation_s3_secret:=dating-s3}
                       key: AWS_SECRET_ACCESS_KEY
+                # Read-only Hugging Face token for the model download; optional.
+                - name: HF_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: ${dating_automation_hf_secret:=dating-hf}
+                      key: HF_TOKEN
+                      optional: true
               resources:
                 requests:
                   cpu: ${dating_automation_requests_cpu:=500m}

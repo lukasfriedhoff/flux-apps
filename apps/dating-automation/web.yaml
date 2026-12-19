@@ -101,6 +101,8 @@ spec:
               value: ${dating_automation_postgres_secret:=dating-postgres-app}
             - name: DATING_RUNNER_S3_SECRET
               value: ${dating_automation_s3_secret:=dating-s3}
+            - name: DATING_RUNNER_HF_SECRET
+              value: ${dating_automation_hf_secret:=dating-hf}
             # Literal on purpose: a substituted bare number loses its quotes in
             # kustomize build and the API server rejects a non-string env value.
             - name: DATING_RUNNER_MAX_SECONDS
