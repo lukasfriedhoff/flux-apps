@@ -29,7 +29,7 @@ spec:
         # pctx binds loopback:8081 and the nginx sidecar below owns the pod
         # port, rewriting Host to localhost on the way through.
         - name: pctx
-          image: node:22-bookworm-slim
+          image: node:26-bookworm-slim
           command: ["/bin/sh", "-ec"]
           args:
             - |
