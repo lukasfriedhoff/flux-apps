@@ -90,7 +90,7 @@ spec:
     image:
       registry: ${nextcloud_image_registry:=harbor.h4xx.io}
       repository: ${nextcloud_image_repository:=library/nextcloud}
-      tag: 35.0.3-apache
+      tag: 35.0.4-apache
     replicaCount: ${nextcloud_hpa_min_pods}
     hpa:
       enabled: ${nextcloud_hpa_enabled}
@@ -1488,16 +1488,16 @@ spec:
               }
               fetch_app \
                 mail \
-                https://github.com/nextcloud-releases/mail/releases/download/v5.13.4/mail-v5.13.4.tar.gz \
-                2859a9020e06dd9d515cb7c55f76c7ac183ffdb5761c8ccff6ffb646bbbc925f \
+                https://github.com/nextcloud-releases/mail/releases/download/v5.13.7/mail-v5.13.7.tar.gz \
+                8d00702cc3de11adbf7bb52df674cb3f19d68f95d16fb2b6a6e22c480d948e34 \
                 mail/vendor/autoload.php \
-                5.13.4
+                5.13.7
               fetch_app \
                 richdocuments \
-                https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.2/richdocuments-v12.0.2.tar.gz \
-                5deacee4fa1bb8eb7068e86c6dadbdaf0e44f8c79df0298a2254f562e3ed949b \
+                https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.4/richdocuments-v12.0.4.tar.gz \
+                27375cd3d7a46c249fd01fc73a2dd1690414809cba4a29ff5767fdd50d607275 \
                 richdocuments/appinfo/info.xml \
-                12.0.2
+                12.0.4
               fetch_app \
                 oidc_login \
                 https://github.com/pulsejet/nextcloud-oidc-login/releases/download/v3.4.0/oidc_login.tar.gz \
@@ -1506,10 +1506,10 @@ spec:
                 3.4.0
               fetch_app \
                 external \
-                https://github.com/nextcloud-releases/external/releases/download/v10.0.0/external-v10.0.0.tar.gz \
-                908f5eb6db55d4f336674f5b5a64ee6d470cb29d39232dde1b488dbdeb997627 \
+                https://github.com/nextcloud-releases/external/releases/download/v10.0.1/external-v10.0.1.tar.gz \
+                bb5649210cc0782e7b43ef38665dd68f83dc8103fcef3d133ddd78457e7cd313 \
                 external/appinfo/info.xml \
-                10.0.0
+                10.0.1
               # Contacts and Calendar are only the web UIs; CalDAV/CardDAV data
               # lives in the bundled dav app either way. They were installed
               # from the appstore before 'appstoreenabled' was turned off, so
@@ -1518,26 +1518,26 @@ spec:
               # custom app so they survive the next major upgrade.
               fetch_app \
                 contacts \
-                https://github.com/nextcloud-releases/contacts/releases/download/v8.10.0/contacts-v8.10.0.tar.gz \
-                035d943115f129d20fbaba19b2124a0d2f65a59c35cabe142495bb6ae650d549 \
+                https://github.com/nextcloud-releases/contacts/releases/download/v8.10.2/contacts-v8.10.2.tar.gz \
+                6f38ac5ab51bcab300def212b9cf71d72cdc99e83282ce928b15f812a7922e0e \
                 contacts/appinfo/info.xml \
-                8.10.0
+                8.10.2
               fetch_app \
                 calendar \
-                https://github.com/nextcloud-releases/calendar/releases/download/v6.7.0/calendar-v6.7.0.tar.gz \
-                3d8e24716320ece7a24c2966781f39c4b23617ee4423868ad2f113aacac80ace \
+                https://github.com/nextcloud-releases/calendar/releases/download/v6.7.1/calendar-v6.7.1.tar.gz \
+                8fcbbf54ef7a7965e28f090bb2e3605f9f130e5714d1f15c3d85745ddda2fe3c \
                 calendar/appinfo/info.xml \
-                6.7.0
+                6.7.1
               # cookbook and maps ship a vendored autoloader, so that file is
               # the marker: a truncated extraction would leave info.xml in
               # place but break the app at runtime. passwords has no vendor
               # tree, hence info.xml there.
               fetch_app \
                 cookbook \
-                https://github.com/christianlupus-nextcloud/cookbook-releases/releases/download/v0.11.10/cookbook-0.11.10.tar.gz \
-                c8fdf5f3f0c84e161ba5acfe7573931e0a355026c46cd1ad8b887539fc84a9ae \
+                https://github.com/nextcloud/cookbook/releases/download/v0.11.12/cookbook.tar.gz \
+                8243a34c95cca74b33af8f7bb464b57487d2a7747306dd20ad84f358099249af \
                 cookbook/vendor/autoload.php \
-                0.11.10
+                0.11.12
               fetch_app \
                 maps \
                 https://github.com/nextcloud-releases/maps/releases/download/v1.8.0/maps-v1.8.0.tar.gz \
@@ -1546,10 +1546,10 @@ spec:
                 1.8.0
               fetch_app \
                 passwords \
-                https://git.mdns.eu/api/v4/projects/45/packages/generic/passwords/2026.9.0/passwords.tar.gz \
-                8c3dbba93a741283e44e2c1a80a31718bbd383020715a7fca4c316df6fccb231 \
+                https://git.mdns.eu/api/v4/projects/45/packages/generic/passwords/2026.11.0/passwords.tar.gz \
+                a9ec1a639b89d69c82be23fdbd1c078a54e463df8673490456bd35a968be0820 \
                 passwords/appinfo/info.xml \
-                2026.9.20
+                2026.11.20
               # Apps migrated from the docker-host (h4.ddnss.org) instance.
               # Pinned NC34-compatible releases from the official appstore /
               # each app's release page (URL+sha256+version); appstoreenabled
@@ -1562,16 +1562,16 @@ spec:
                 1.1.20
               fetch_app \
                 cospend \
-                https://github.com/julien-nc/cospend-nc/releases/download/v4.3.0/cospend-4.3.0.tar.gz \
-                0861ac786e057125ad91a4e5fa381315e5ece807bab6b320b39dcbad9eab6ffd \
+                https://github.com/julien-nc/cospend-nc/releases/download/v4.6.1/cospend-4.6.1.tar.gz \
+                3e27836263fc30d3dc4fc488453afd5e6ebaf7c6e476fd13d1b6fd7a81d9c6ff \
                 cospend/appinfo/info.xml \
-                4.3.0
+                4.6.1
               fetch_app \
                 deck \
-                https://github.com/nextcloud-releases/deck/releases/download/v1.19.2/deck-v1.19.2.tar.gz \
-                45a5e81d60970b6f5b95e30d87c273a5e9929ae371bc7d6cfc599e7ef3d7b33f \
+                https://github.com/nextcloud-releases/deck/releases/download/v1.19.3/deck-v1.19.3.tar.gz \
+                bf62f78e9ef47ceeb9be79bc8545bc7f7f03d8e2b1045dd160aa761bec39ab3c \
                 deck/appinfo/info.xml \
-                1.19.2
+                1.19.3
               fetch_app \
                 gpoddersync \
                 https://github.com/thrillfall/nextcloud-gpodder/releases/download/3.18.0/gpoddersync.tar.gz \
@@ -1580,10 +1580,10 @@ spec:
                 3.18.0
               fetch_app \
                 groupfolders \
-                https://github.com/nextcloud-releases/groupfolders/releases/download/v23.0.2/groupfolders-v23.0.2.tar.gz \
-                6a5d42927963fb500843328aea9c4df2656f7104e3e70ee8aabb2653e4834872 \
+                https://github.com/nextcloud-releases/groupfolders/releases/download/v23.0.3/groupfolders-v23.0.3.tar.gz \
+                51311ad40b97d7c12495b865a5e2da7c83d690ecb1cceaa0cd0633be43c076e3 \
                 groupfolders/appinfo/info.xml \
-                23.0.2
+                23.0.3
               fetch_app \
                 impersonate \
                 https://github.com/nextcloud-releases/impersonate/releases/download/v6.0.0/impersonate-v6.0.0.tar.gz \
@@ -1622,10 +1622,10 @@ spec:
                 4.3.11
               fetch_app \
                 notes \
-                https://github.com/nextcloud-releases/notes/releases/download/v6.1.1/notes-v6.1.1.tar.gz \
-                bba4f375e57f31c3cfdda6a6bb4a2d1dd2aeedea5bd1024c3f651232c8975f7c \
+                https://github.com/nextcloud-releases/notes/releases/download/v6.1.2/notes-v6.1.2.tar.gz \
+                f5ecc32c73f2f2ec9fff9e6246aea23a1b426dbd6436d22955d38e849a40ba59 \
                 notes/appinfo/info.xml \
-                6.1.1
+                6.1.2
               fetch_app \
                 integration_paperless \
                 https://github.com/nextcloud-releases/integration_paperless/releases/download/v1.0.14/integration_paperless-v1.0.14.tar.gz \

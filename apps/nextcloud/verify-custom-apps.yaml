@@ -32,13 +32,13 @@ spec:
               }
               verify_app \
                 mail \
-                https://github.com/nextcloud-releases/mail/releases/download/v5.13.4/mail-v5.13.4.tar.gz \
-                2859a9020e06dd9d515cb7c55f76c7ac183ffdb5761c8ccff6ffb646bbbc925f \
+                https://github.com/nextcloud-releases/mail/releases/download/v5.13.7/mail-v5.13.7.tar.gz \
+                8d00702cc3de11adbf7bb52df674cb3f19d68f95d16fb2b6a6e22c480d948e34 \
                 mail/vendor/autoload.php
               verify_app \
                 richdocuments \
-                https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.2/richdocuments-v12.0.2.tar.gz \
-                5deacee4fa1bb8eb7068e86c6dadbdaf0e44f8c79df0298a2254f562e3ed949b \
+                https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.4/richdocuments-v12.0.4.tar.gz \
+                27375cd3d7a46c249fd01fc73a2dd1690414809cba4a29ff5767fdd50d607275 \
                 richdocuments/appinfo/info.xml
               verify_app \
                 oidc_login \
@@ -47,23 +47,23 @@ spec:
                 oidc_login/appinfo/info.xml
               verify_app \
                 external \
-                https://github.com/nextcloud-releases/external/releases/download/v10.0.0/external-v10.0.0.tar.gz \
-                908f5eb6db55d4f336674f5b5a64ee6d470cb29d39232dde1b488dbdeb997627 \
+                https://github.com/nextcloud-releases/external/releases/download/v10.0.1/external-v10.0.1.tar.gz \
+                bb5649210cc0782e7b43ef38665dd68f83dc8103fcef3d133ddd78457e7cd313 \
                 external/appinfo/info.xml
               verify_app \
                 contacts \
-                https://github.com/nextcloud-releases/contacts/releases/download/v8.10.0/contacts-v8.10.0.tar.gz \
-                035d943115f129d20fbaba19b2124a0d2f65a59c35cabe142495bb6ae650d549 \
+                https://github.com/nextcloud-releases/contacts/releases/download/v8.10.2/contacts-v8.10.2.tar.gz \
+                6f38ac5ab51bcab300def212b9cf71d72cdc99e83282ce928b15f812a7922e0e \
                 contacts/appinfo/info.xml
               verify_app \
                 calendar \
-                https://github.com/nextcloud-releases/calendar/releases/download/v6.7.0/calendar-v6.7.0.tar.gz \
-                3d8e24716320ece7a24c2966781f39c4b23617ee4423868ad2f113aacac80ace \
+                https://github.com/nextcloud-releases/calendar/releases/download/v6.7.1/calendar-v6.7.1.tar.gz \
+                8fcbbf54ef7a7965e28f090bb2e3605f9f130e5714d1f15c3d85745ddda2fe3c \
                 calendar/appinfo/info.xml
               verify_app \
                 cookbook \
-                https://github.com/christianlupus-nextcloud/cookbook-releases/releases/download/v0.11.10/cookbook-0.11.10.tar.gz \
-                c8fdf5f3f0c84e161ba5acfe7573931e0a355026c46cd1ad8b887539fc84a9ae \
+                https://github.com/nextcloud/cookbook/releases/download/v0.11.12/cookbook.tar.gz \
+                8243a34c95cca74b33af8f7bb464b57487d2a7747306dd20ad84f358099249af \
                 cookbook/appinfo/info.xml
               verify_app \
                 maps \
@@ -72,8 +72,8 @@ spec:
                 maps/appinfo/info.xml
               verify_app \
                 passwords \
-                https://git.mdns.eu/api/v4/projects/45/packages/generic/passwords/2026.9.0/passwords.tar.gz \
-                8c3dbba93a741283e44e2c1a80a31718bbd383020715a7fca4c316df6fccb231 \
+                https://git.mdns.eu/api/v4/projects/45/packages/generic/passwords/2026.11.0/passwords.tar.gz \
+                a9ec1a639b89d69c82be23fdbd1c078a54e463df8673490456bd35a968be0820 \
                 passwords/appinfo/info.xml
           volumeMounts:
             - name: nextcloud-custom-apps
