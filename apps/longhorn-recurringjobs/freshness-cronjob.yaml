@@ -115,10 +115,18 @@ spec:
                         | map(.metadata.name)) as $enabled
                       | ($v[0].items | map(select(.metadata.labels["recurring-job-group.longhorn.io/default"] != "disabled"
                           and .metadata.labels["recurring-job-group.longhorn.io/default"] != "enabled")) | length) as $unknown
+                      # A volume younger than the window cannot have a
+                      # backup that old yet: a re-cloned CNPG replica raised
+                      # a critical alert until the next nightly run.
+                      | ($v[0].items
+                        | map({key: .metadata.name,
+                               value: .metadata.creationTimestamp})
+                        | from_entries) as $created
                       | ($enabled
                         | map(select(
-                            ($last[.] // "") == ""
-                            or (now - ($last[.] | fromdateiso8601)) > $max
+                            (now - ($created[.] | fromdateiso8601)) > $max
+                            and (($last[.] // "") == ""
+                              or (now - ($last[.] | fromdateiso8601)) > $max)
                           ))) as $stale
                       | "\($stale | length) \($enabled | length) \($unknown) \($stale | join(" "))"')
 
