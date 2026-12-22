@@ -1,4 +1,4 @@
-# Matter controller (python-matter-server) for Home Assistant. Replicas stay
+# Matter controller (matterjs-server, python-matter-server API) for Home Assistant. Replicas stay
 # 0 until the Thread/Matter cutover (see the migration plan). hostNetwork is
 # required for mDNS discovery and direct IPv6 reachability of Thread and
 # Wi-Fi Matter devices; /data holds the Matter fabric credentials and must
@@ -39,19 +39,27 @@ spec:
       dnsPolicy: ClusterFirstWithHostNet
       nodeSelector:
         kubernetes.io/hostname: ${ha_node:=srv9}
+      # The matterjs-server image runs as 1000:1000; the python server left
+      # root-owned 0600 files on the volume, fsGroup makes them readable.
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
       containers:
         - name: matter-server
-          image: ${ha_matter_image:=ghcr.io/matter-js/python-matter-server:8.1.2}
+          image: ${ha_matter_image:=ghcr.io/matter-js/matterjs-server:1.6.2}
           args:
             - --storage-path
             - /data
-            - --paa-root-cert-dir
-            - /data/credentials
             # Identity of the migrated HAOS-addon fabric (chip.json caList):
             # the SDK looks up its fabric admin by (vendorId, fabricId) -
             # wrong pair means a fresh CA and an empty fabric.
             - --vendorid=${ha_matter_vendorid:=4939}
             - --fabricid=${ha_matter_fabricid:=2}
+          env:
+            # Node does not size its heap from the cgroup limit; ~75 % of it.
+            - name: NODE_OPTIONS
+              value: --max-old-space-size=384
           ports:
             - containerPort: 5580
           volumeMounts:
