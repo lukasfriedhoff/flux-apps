@@ -22,7 +22,7 @@ spec:
           serviceAccountName: nextcloud-upgrade-check
           containers:
             - name: sync
-              image: alpine/k8s:1.37.2
+              image: alpine/k8s:1.37.4
               resources:
                 requests:
                   cpu: 25m
