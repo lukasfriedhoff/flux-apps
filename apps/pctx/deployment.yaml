@@ -79,7 +79,7 @@ spec:
         # EAGAIN; haproxy needs no AIO contexts. Same image line as
         # ddnss-ingress.
         - name: host-rewrite
-          image: docker.io/library/haproxy:3.4-alpine
+          image: docker.io/library/haproxy:3.5-alpine
           ports:
             - name: http
               containerPort: 8080

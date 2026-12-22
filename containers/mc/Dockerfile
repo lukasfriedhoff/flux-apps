@@ -7,7 +7,7 @@
 #
 # Not replaceable by rclone or the aws CLI: two of the jobs use `mc admin user`
 # and `mc admin policy`, which are MinIO's admin API, not S3.
-FROM nixos/nix:2.36.0 AS build
+FROM nixos/nix:2.36.1 AS build
 
 # nixpkgs pin. Bump this (and MC_VERSION below) to upgrade.
 ARG NIXPKGS_REF=nixos-unstable
@@ -31,7 +31,7 @@ RUN mkdir -p /output/nix/store \
  && cp -aL /tmp/mc/bin/mc /output/bin/mc
 
 # alpine, not scratch: the bootstrap Jobs all run `/bin/sh -ceu` scripts.
-FROM alpine:3.24
+FROM alpine:3.25
 
 # hadolint ignore=DL3018  # alpine patch releases rename the pin; unpinned is deliberate
 RUN apk add --no-cache ca-certificates
