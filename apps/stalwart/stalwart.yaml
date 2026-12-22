@@ -11,6 +11,12 @@
 #
 # config.json is rendered at pod start from the template below so the
 # CNPG-generated Postgres password never lands in git or in a ConfigMap.
+#
+# v1 (2026-12-22) uses the database stalwart_v1, filled by stalwart-migrate
+# from the frozen v0.16 database `stalwart`. Rollback to v0.16 =
+# stalwart_pg_database=stalwart + the v0.16.27 image (the old store was never
+# written by v1). v1 renamed the v0.16 `timeout` key (connectTimeout); the
+# default is used.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -22,10 +28,9 @@ data:
       "@type": "PostgreSql",
       "host": "stalwart-postgres-rw.mail.svc.cluster.local",
       "port": 5432,
-      "database": "stalwart",
+      "database": "${stalwart_pg_database:=stalwart_v1}",
       "authUsername": "__PG_USER__",
       "authSecret": { "@type": "Value", "secret": "__PG_PASSWORD__" },
-      "timeout": 15000,
       "useTls": false,
       "poolMaxConnections": ${stalwart_pg_pool_max:=10},
       "poolRecyclingMethod": "fast"
@@ -140,7 +145,7 @@ spec:
               memory: 128Mi
       containers:
         - name: stalwart
-          image: docker.io/stalwartlabs/stalwart:${stalwart_image_tag:=v0.16.25}
+          image: docker.io/stalwartlabs/stalwart:${stalwart_image_tag:=v1.3.2}
           args: ["--config", "/etc/stalwart/config.json"]
           env:
             # Fallback admin for the WebUI/CLI until real admins exist in the
