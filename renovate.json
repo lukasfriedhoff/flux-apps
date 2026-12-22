@@ -55,6 +55,19 @@
       "allowedVersions": "!/^v?0\\.15\\./"
     },
     {
+      "description": "Nextcloud's CNPG cluster stays on PostgreSQL 18: Nextcloud 35 supports PostgreSQL 14-18 only (admin manual system requirements, checked 2026-12-22); 19 is supported from Nextcloud 36. Re-enable with the Nextcloud 36 upgrade. Minor/digest updates on 18 are still proposed.",
+      "matchFileNames": [
+        "apps/nextcloud/postgres.yaml"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/cloudnative-pg/postgresql"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "description": "One-shot Postgres repair Jobs: the psql client must match the CNPG server major (18), and a Job pod template is immutable, so a bump fails the Flux apply. Move these together with a server major upgrade, never on their own.",
       "matchFileNames": [
         "apps/immich-photos/db-schema-repair-job.yaml",

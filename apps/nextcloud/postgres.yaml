@@ -4,6 +4,12 @@ metadata:
   name: nextcloud-postgres
   namespace: nextcloud
 spec:
+  # Digest-pinned so every instance runs the same build (a floating tag let
+  # nodes pull different builds, see apps/immich/postgres.yaml). Stays on the
+  # 18 major: Nextcloud 35 supports PostgreSQL 14-18 only (admin manual system
+  # requirements); 19 is listed from Nextcloud 36. Renovate rule below blocks
+  # the major for this file.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:c3c5892ccc22ed7767e3ba27dedfe6befe460d4b2a8aaa4b0371c1041b2dc701
   instances: ${nextcloud_postgres_instances:=1}
   primaryUpdateStrategy: unsupervised
   inheritedMetadata:
