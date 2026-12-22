@@ -61,6 +61,10 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 0
+      # Without a TTL the last 3 failures are kept forever, so a stale
+      # state that already healed kept BackupJobFailed firing for a week.
+      # A real, ongoing staleness still fails the next hourly run.
+      ttlSecondsAfterFinished: 172800
       template:
         spec:
           restartPolicy: Never
