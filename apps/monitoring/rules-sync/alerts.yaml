@@ -1075,10 +1075,13 @@ groups:
       # The failure that went unnoticed for weeks: the process is up, the
       # queue is full, and nothing is dispatched. Liveness alone said healthy.
       - alert: HydraQueueRunnerNotDispatching
+        # Summed over pods: every restart starts a new series at zero, and
+        # per-pod matching fired for each short-lived pod of a node reboot
+        # while an older pod in the same window had dispatched normally.
         expr: |
-          increase(hydraqueuerunner_queue_steps_created_total[6h]) == 0
-          and on() increase(hydraqueuerunner_queue_build_loads_total[6h]) > 0
-          and on() hydraqueuerunner_queue_checks_started_total > 0
+          sum(increase(hydraqueuerunner_queue_steps_created_total[6h])) == 0
+          and sum(increase(hydraqueuerunner_queue_build_loads_total[6h])) > 0
+          and sum(hydraqueuerunner_queue_checks_started_total) > 0
         for: 30m
         labels:
           severity: critical
