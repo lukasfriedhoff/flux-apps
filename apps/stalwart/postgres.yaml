@@ -41,3 +41,20 @@ spec:
       memory: ${stalwart_postgres_requests_memory:=512Mi}
     limits:
       memory: ${stalwart_postgres_limits_memory:=2Gi}
+---
+# Stalwart v1 changed the store layout: a v0.16 store cannot be upgraded in
+# place, stalwart-migrate copies it into a NEW, EMPTY database. `stalwart`
+# keeps the frozen v0.16 data (rollback source), `stalwart_v1` is what the
+# v1 server uses. Same owner, so the existing app credentials work for both.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: stalwart-v1
+  namespace: mail
+spec:
+  cluster:
+    name: stalwart-postgres
+  name: stalwart_v1
+  owner: stalwart
+  ensure: present
+  databaseReclaimPolicy: retain
