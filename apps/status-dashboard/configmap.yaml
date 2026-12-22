@@ -8,8 +8,8 @@ data:
     # Without this block gatus defaults to in-memory storage and loses every
     # uptime figure on restart (and it restarts on any config change).
     #
-    # $${GATUS_DB_URI} is escaped so flux's envsubst passes it through as
-    # ${GATUS_DB_URI}; Gatus expands it at startup from the CNPG-generated
+    # The DSN placeholder below is escaped ($$ + braces) so flux's envsubst
+    # passes it through as a single-$ placeholder; Gatus expands it at startup from the CNPG-generated
     # status-dashboard-postgres-app secret. Do not unescape it - flux replaces
     # unknown placeholders with an empty string, which would silently yield
     # an empty DSN.

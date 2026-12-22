@@ -98,7 +98,7 @@ spec:
                   kubectl get volumes.longhorn.io -o json > /tmp/vols.json
                   kubectl get backupvolumes.longhorn.io -o json > /tmp/bvs.json
 
-                  # Bare $vars only - Flux envsubst rewrites ${braced} ones.
+                  # Bare $vars only - Flux envsubst rewrites braced ones.
                   RESULT=$(jq -r -n \
                     --slurpfile v /tmp/vols.json \
                     --slurpfile b /tmp/bvs.json \
