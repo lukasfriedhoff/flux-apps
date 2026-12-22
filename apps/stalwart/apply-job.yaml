@@ -4,7 +4,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: stalwart-apply-${stalwart_plan_revision:=9}
+  name: stalwart-apply-${stalwart_plan_revision:=10}
   namespace: mail
 spec:
   backoffLimit: 10
@@ -21,6 +21,9 @@ spec:
               value: http://stalwart.mail.svc.cluster.local:8080
             - name: STALWART_USER
               value: admin
+            # cli v2 would otherwise try an interactive OAuth sign-in
+            - name: STALWART_AUTH
+              value: basic
             - name: STALWART_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -42,9 +45,9 @@ spec:
                   name: stalwart-dkim-default
                   key: private.key
             - name: CLI_VERSION
-              value: ${stalwart_cli_version:=v1.0.13}
+              value: ${stalwart_cli_version:=v2.0.2}
             - name: CLI_SHA256
-              value: ${stalwart_cli_sha256:=689644a491c298b4916714a93a2a249ee2ea70f2f2c054991658c3e8f0f27c13}
+              value: ${stalwart_cli_sha256:=71027ee7205085bb88994668fba018866de0620a4185ae758ef25ef405d694d5}
           command:
             - /bin/sh
             - -ceu

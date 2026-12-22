@@ -189,17 +189,29 @@ spec:
             httpGet:
               path: /healthz/live
               port: http
+              # v1 warns on every request without X-Forwarded-For
+              # (http.x-forwarded-missing) now that clientIpSource is set
+              httpHeaders:
+                - { name: X-Forwarded-For, value: 127.0.0.1 }
             periodSeconds: 5
             failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /healthz/ready
               port: http
+              # v1 warns on every request without X-Forwarded-For
+              # (http.x-forwarded-missing) now that clientIpSource is set
+              httpHeaders:
+                - { name: X-Forwarded-For, value: 127.0.0.1 }
             periodSeconds: 15
           livenessProbe:
             httpGet:
               path: /healthz/live
               port: http
+              # v1 warns on every request without X-Forwarded-For
+              # (http.x-forwarded-missing) now that clientIpSource is set
+              httpHeaders:
+                - { name: X-Forwarded-For, value: 127.0.0.1 }
             periodSeconds: 20
       volumes:
         - name: config-template
