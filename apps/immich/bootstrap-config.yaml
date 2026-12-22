@@ -91,6 +91,27 @@ data:
       ' "$@"
     }
 
+    json_link_pairs() {
+      node -e '
+        const fs = require("fs");
+        const users = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+        const map = new Map();
+        for (const pair of (process.env.IMMICH_NEXTCLOUD_ACCOUNT_MAP || "").split(",")) {
+          const [from, to] = pair.split("=").map((s) => (s || "").trim());
+          if (from && to) map.set(from, to);
+        }
+        // Both values become path components: nothing but a plain name passes.
+        const safe = (s) => typeof s === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(s) && !s.includes("..");
+        for (const user of Array.isArray(users) ? users : []) {
+          if (!user || user.deletedAt || user.status === "deleted") continue;
+          if (!user.oauthId || !user.storageLabel) continue;
+          const account = map.get(user.storageLabel) || user.storageLabel;
+          if (!safe(user.oauthId) || !safe(account)) continue;
+          console.log(user.oauthId + " " + account);
+        }
+      ' "$@"
+    }
+
     json_apply_oauth() {
       node -e '
         let input = "";
@@ -397,6 +418,64 @@ data:
       rm -f "$scan_update_body"
     }
 
+    # The per-user library reads <external>/<OIDC subject>, but Nextcloud
+    # stores each user's folder under their Nextcloud account name. Without a
+    # link from one to the other the library stays empty, and only one link
+    # had ever been made, by hand. The storage label is the IdP's
+    # preferred_username, set at registration and editable by admins only.
+    link_external_user_dirs() {
+      link_root="$${IMMICH_EXTERNAL_LINK_ROOT:-}"
+      if [ -z "$link_root" ] || [ ! -d "$link_root" ]; then
+        log "External link root is not mounted; skipping user folder links."
+        return 0
+      fi
+      link_users_body="$(mktemp)"
+      link_users_code="$(
+        curl -sS \
+          -o "$link_users_body" \
+          -w '%{http_code}' \
+          -H "Authorization: Bearer $access_token" \
+          "$IMMICH_URL/api/admin/users" || true
+      )"
+      if [ "$link_users_code" != "200" ]; then
+        log "Could not read users ($link_users_code); skipping user folder links."
+        return 0
+      fi
+      link_pairs="$(json_link_pairs "$link_users_body" || true)"
+      printf '%s\n' "$link_pairs" | while IFS=' ' read -r subject account; do
+        [ -n "$subject" ] && [ -n "$account" ] || continue
+        link="$link_root/$subject"
+        if [ -L "$link" ]; then
+          current="$(readlink "$link")"
+          if [ "$current" != "$account" ]; then
+            log "Link $subject points at $current, expected $account; leaving it."
+          fi
+          continue
+        fi
+        if [ ! -d "$link_root/$account" ]; then
+          log "No Nextcloud folder for $account yet; no link made."
+          continue
+        fi
+        if [ -d "$link" ]; then
+          # A placeholder directory someone created under the subject. rmdir
+          # only removes it when empty; anything with content is left alone.
+          if ! rmdir "$link" 2>/dev/null; then
+            log "$subject is a directory with content; leaving it."
+            continue
+          fi
+        elif [ -e "$link" ]; then
+          log "$subject exists and is not a directory; leaving it."
+          continue
+        fi
+        if ln -s "$account" "$link"; then
+          log "Linked $subject to the Nextcloud folder of $account."
+        else
+          log "Failed to link $subject to $account."
+        fi
+      done
+    }
+
+    link_external_user_dirs
     configure_external_libraries
     configure_library_scan
 

@@ -28,6 +28,14 @@ spec:
                 - -c
                 - /scripts/bootstrap.sh
               env:
+                # Where the shared Nextcloud memes volume is mounted read-write
+                # so the bootstrap can link each OIDC subject to its folder.
+                - name: IMMICH_EXTERNAL_LINK_ROOT
+                  value: /external-links/memes
+                # IdP username -> Nextcloud account, where they differ. Must
+                # match nextcloud_username in apps/authelia/configmap.yaml.
+                - name: IMMICH_NEXTCLOUD_ACCOUNT_MAP
+                  value: "lukasf=h4xx"
                 - name: IMMICH_URL
                   value: http://immich-server:2283
                 - name: IMMICH_OIDC_PROVIDER
@@ -91,8 +99,13 @@ spec:
                   mountPath: /scripts/bootstrap.sh
                   subPath: bootstrap.sh
                   readOnly: true
+                - name: external-links
+                  mountPath: /external-links
           volumes:
             - name: script
               configMap:
                 name: immich-bootstrap-config
                 defaultMode: 0555
+            - name: external-links
+              persistentVolumeClaim:
+                claimName: ${immich_memes_shared_claim_name:=immich-memes-shared}
