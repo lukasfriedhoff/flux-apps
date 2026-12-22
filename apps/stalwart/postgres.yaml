@@ -5,6 +5,10 @@ metadata:
   namespace: mail
 spec:
   instances: ${stalwart_postgres_instances:=3}
+  # Digest-pinned: unpinned it ran the operator default 18.6 with two
+  # different builds across instances (floating-tag skew). Stays on 18:
+  # Stalwart documents no PostgreSQL 19 support (checked for v1.3.2).
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:c3c5892ccc22ed7767e3ba27dedfe6befe460d4b2a8aaa4b0371c1041b2dc701
   primaryUpdateStrategy: unsupervised
   inheritedMetadata:
     annotations:
