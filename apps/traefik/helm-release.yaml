@@ -25,6 +25,11 @@ spec:
         namespace: traefik
       interval: 10m0s
   values:
+    # Chart 43.3.1 still ships appVersion v3.8.2; v3.8.3 fixes three CVEs
+    # (GHSA-7vpc-68c2-vjw4, GHSA-h7j7-gm2j-mq6j, GHSA-jh7r-pf92-7jp8). Drop this
+    # pin once the chart's appVersion catches up.
+    image:
+      tag: v3.8.3
     # Force HTTP -> HTTPS at Traefik.
     additionalArguments:
       - "--entrypoints.web.http.redirections.entrypoint.to=:443"
