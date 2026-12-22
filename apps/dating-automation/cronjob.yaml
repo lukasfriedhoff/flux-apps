@@ -93,6 +93,9 @@ spec:
                 - --cards=${dating_automation_cards:=15}
                 - --analysis-workers=${dating_automation_analysis_workers:=2}
                 - --debug
+                # Ethnicity preference; soft = body-text boost only, never
+                # excludes on ethnicity alone. off/strong also available.
+                - --ethnicity-preference=${dating_automation_ethnicity_preference:=soft}
                 # Records to Postgres, media to Garage (persistence section
                 # in the env below). The decision dir is pinned onto the PVC;
                 # the app's built-in default points at a workstation path.

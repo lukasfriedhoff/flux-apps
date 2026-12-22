@@ -22,6 +22,9 @@ data:
   dating_automation_mode: "auto-vision"
   dating_automation_cards: "15"
   dating_automation_analysis_workers: "2"
+  # off (default in the app) / soft (boost + body-text filters, never excludes
+  # on ethnicity alone) / strong (soft + pet filters).
+  dating_automation_ethnicity_preference: "soft"
 
   # --- device access -------------------------------------------------------------
   dating_automation_broker_url: "http://phone-broker-emulator.android.svc.cluster.local:8080"
