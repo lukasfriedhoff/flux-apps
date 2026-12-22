@@ -91,7 +91,17 @@ spec:
           securityContext:
             privileged: true
           # Unix socket only (no TCP listener at all) in the shared /run.
-          args: ["--host=unix:///run/docker.sock", "--group=1000"]
+          # The pod interface is flannel MTU 1450 but docker defaults its
+          # bridges to 1500: large downloads from build/job containers then
+          # hang on a PMTU black hole (2026-12-22: the mc image build timed
+          # out fetching the 52 MB nixpkgs tarball while the same fetch from
+          # the dind netns finished instantly). Match the pod MTU for docker0
+          # and for the per-job networks act creates.
+          args:
+            - --host=unix:///run/docker.sock
+            - --group=1000
+            - --mtu=1450
+            - --default-network-opt=bridge=com.docker.network.driver.mtu=1450
           volumeMounts:
             - name: docker-run
               mountPath: /run
