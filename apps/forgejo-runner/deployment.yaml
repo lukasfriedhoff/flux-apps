@@ -27,6 +27,11 @@ spec:
       # writable for it (dind stays privileged root via its own context).
       securityContext:
         fsGroup: 1000
+        # The dind PVC holds millions of files (image layers, the persistent
+        # CI nix store); a recursive fsGroup chown on every pod start kept
+        # the runner in Init for 20+ minutes (2026-12-22). Only fix up the
+        # volume root when it does not match.
+        fsGroupChangePolicy: OnRootMismatch
       initContainers:
         - name: register
           image: ${forgejo_runner_image:=code.forgejo.org/forgejo/runner:13.2.1}
