@@ -11,10 +11,15 @@ spec:
   chart:
     spec:
       chart: loki
-      version: 7.7.0
+      # The OSS chart moved to grafana-community (forked at 6.55.0, March
+      # 2026); grafana/loki 7.x is GEL-only and stays on the 3.6.11 OSS image.
+      # 22.x renames the ruler StatefulSet's governing service to
+      # loki-ruler-headless (immutable): delete that StatefulSet with
+      # --cascade=orphan while the HR is suspended, then resume.
+      version: 22.6.0
       sourceRef:
         kind: HelmRepository
-        name: grafana
+        name: grafana-community
         namespace: monitoring
       interval: 10m0s
   valuesFrom:
@@ -146,8 +151,6 @@ spec:
       replicas: 0
     backend:
       replicas: 0
-    minio:
-      enabled: false
     chunksCache:
       allocatedMemory: 512
     resultsCache:
