@@ -88,6 +88,15 @@ spec:
               port: http
             initialDelaySeconds: 10
             periodSeconds: 10
+          # Startup migrations (e.g. v4's face_index reindex, "do not restart")
+          # can keep the API down for many minutes; the liveness probe must not
+          # kill the pod meanwhile. Allows up to 60 min before liveness starts.
+          startupProbe:
+            httpGet:
+              path: /api/server/ping
+              port: http
+            periodSeconds: 10
+            failureThreshold: 360
           livenessProbe:
             httpGet:
               path: /api/server/ping
