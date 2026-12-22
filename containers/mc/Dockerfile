@@ -10,7 +10,11 @@
 FROM nixos/nix:2.36.1 AS build
 
 # nixpkgs pin. Bump this (and MC_VERSION below) to upgrade.
-ARG NIXPKGS_REF=nixos-unstable
+# nixos-unstable REMOVED minio-client (abandoned upstream) by 2026-12-22, so
+# every rebuild from unstable fails; the 26.05 release branch still ships
+# the same mc RELEASE.2025-08-13T08-35-41Z. When 26.05 drops it too, the
+# remaining mc users must move to rclone/awscli (mc admin needs a plan).
+ARG NIXPKGS_REF=nixos-26.05
 # NIXPKGS_ALLOW_INSECURE + --impure: nixpkgs marked minio-client insecure
 # after MinIO abandoned public distribution (broke this build 2026-10-22).
 # We knowingly keep building the CLIENT — it only talks to our own MinIO
