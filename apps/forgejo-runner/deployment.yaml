@@ -23,16 +23,23 @@ spec:
       labels:
         app.kubernetes.io/name: forgejo-runner
     spec:
-      # The runner image runs unprivileged; fsGroup makes the Longhorn PVCs
-      # writable for it (dind stays privileged root via its own context).
-      securityContext:
-        fsGroup: 1000
-        # The dind PVC holds millions of files (image layers, the persistent
-        # CI nix store); a recursive fsGroup chown on every pod start kept
-        # the runner in Init for 20+ minutes (2026-12-22). Only fix up the
-        # volume root when it does not match.
-        fsGroupChangePolicy: OnRootMismatch
+      # No pod fsGroup: it applies to EVERY volume, and the dind PVC holds
+      # ~2.4M files (image layers, the persistent CI nix store). dockerd
+      # resets its data root to 0710 root:root on each start, so even
+      # fsGroupChangePolicy: OnRootMismatch saw a mismatch and re-chowned the
+      # whole volume on every pod start (7-20 min in Init, 2026-12-22). dind
+      # runs as root and needs no group; only the small state PVC must be
+      # writable for the unprivileged runner, which the init container below
+      # guarantees.
       initContainers:
+        - name: state-owner
+          image: ${forgejo_runner_image:=code.forgejo.org/forgejo/runner:13.2.1}
+          securityContext:
+            runAsUser: 0
+          command: ["chown", "-R", "1000:1000", "/data"]
+          volumeMounts:
+            - name: state
+              mountPath: /data
         - name: register
           image: ${forgejo_runner_image:=code.forgejo.org/forgejo/runner:13.2.1}
           securityContext:
