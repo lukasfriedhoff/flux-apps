@@ -34,7 +34,7 @@ spec:
         fsGroup: 101
       containers:
         - name: nginx
-          image: ${sitemap_image:=docker.io/library/nginx:1.29-alpine}
+          image: ${sitemap_image:=docker.io/library/nginx:1.30-alpine}
           ports:
             - name: http
               containerPort: 8080

@@ -33,7 +33,7 @@ spec:
     spec:
       containers:
         - name: valkey
-          image: valkey/valkey:${pretalx_valkey_image_tag:=9.1.2-alpine}
+          image: valkey/valkey:${pretalx_valkey_image_tag:=9.2.2-alpine}
           command:
             - /bin/sh
             - -ec

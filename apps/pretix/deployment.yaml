@@ -36,7 +36,7 @@ spec:
         fsGroup: 15371
       containers:
         - name: web
-          image: docker.io/pretix/standalone:${pretix_image_tag:=2026.8.0}
+          image: docker.io/pretix/standalone:${pretix_image_tag:=2026.10.2}
           args: ["web"]
           env:
             - name: PRETIX_DATABASE_BACKEND
@@ -153,7 +153,7 @@ spec:
               port: http
             periodSeconds: 20
         - name: taskworker
-          image: docker.io/pretix/standalone:${pretix_image_tag:=2026.8.0}
+          image: docker.io/pretix/standalone:${pretix_image_tag:=2026.10.2}
           args:
             - taskworker
             - --concurrency
