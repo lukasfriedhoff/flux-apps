@@ -49,6 +49,11 @@ spec:
                               app.kubernetes.io/instance: authelia
                           topologyKey: kubernetes.io/hostname
   values:
+    # Chart 0.11.23 still ships appVersion 4.39.24; upstream is at 4.39.28.
+    # Drop this pin once the chart's appVersion catches up (Renovate does not
+    # see helm-values image tags in this repo).
+    image:
+      tag: 4.39.28
     ingress:
       enabled: true
       className: traefik
