@@ -1488,10 +1488,10 @@ spec:
               }
               fetch_app \
                 mail \
-                https://github.com/nextcloud-releases/mail/releases/download/v5.13.7/mail-v5.13.7.tar.gz \
-                8d00702cc3de11adbf7bb52df674cb3f19d68f95d16fb2b6a6e22c480d948e34 \
+                https://github.com/nextcloud-releases/mail/releases/download/v5.13.8/mail-v5.13.8.tar.gz \
+                870b05a44aadbb88366763791f0c0ad4ba73879ec94cd74db9898c822e18dd63 \
                 mail/vendor/autoload.php \
-                5.13.7
+                5.13.8
               fetch_app \
                 richdocuments \
                 https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.4/richdocuments-v12.0.4.tar.gz \
