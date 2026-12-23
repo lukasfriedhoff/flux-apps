@@ -57,7 +57,7 @@ spec:
                 contacts/appinfo/info.xml
               verify_app \
                 calendar \
-                https://github.com/nextcloud-releases/calendar/releases/download/v6.7.1/calendar-v6.7.1.tar.gz \
+                https://github.com/nextcloud-releases/calendar/releases/download/v6.7.2/calendar-v6.7.1.tar.gz \
                 8fcbbf54ef7a7965e28f090bb2e3605f9f130e5714d1f15c3d85745ddda2fe3c \
                 calendar/appinfo/info.xml
               verify_app \
