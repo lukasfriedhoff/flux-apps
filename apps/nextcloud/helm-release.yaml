@@ -1604,10 +1604,10 @@ spec:
                 0.7.14
               fetch_app \
                 previewgenerator \
-                https://github.com/nextcloud-releases/previewgenerator/releases/download/v5.15.0/previewgenerator-v5.15.0.tar.gz \
-                e90a57c6cd02a5c6cc36163f37c94297a2ffd2443ccbf0164881e8fd7b324fd9 \
+                https://github.com/nextcloud-releases/previewgenerator/releases/download/v5.16.0/previewgenerator-v5.16.0.tar.gz \
+                c37a47ac32872fccfe4a6321e371eb3cb029682ed0db377005f6963deeb3e437 \
                 previewgenerator/appinfo/info.xml \
-                5.15.0
+                5.16.0
               fetch_app \
                 tasks \
                 https://github.com/nextcloud/tasks/releases/download/v0.18.1/tasks.tar.gz \
