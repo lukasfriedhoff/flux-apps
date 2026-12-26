@@ -45,7 +45,12 @@ spec:
                     echo "No running Nextcloud app pod found." >&2
                     exit 1
                   fi
-                  kubectl -n nextcloud exec "$pod" -- /bin/sh -s <<'SCRIPT'
+                  # -i is what hands the script to the pod. Without it the shell
+                  # there read an empty stdin and exited 0, so this Job reported
+                  # success for months without ever creating a folder; a new
+                  # user's mount then stayed a failed storage. The output check
+                  # below turns a script that did not run into a failed Job.
+                  out="$(kubectl -n nextcloud exec -i "$pod" -c nextcloud -- /bin/sh -s <<'SCRIPT'
                   set -eu
                   if [ ! -d /shared-photos ]; then
                     echo "Shared Photos mount /shared-photos is missing." >&2
@@ -100,3 +105,12 @@ spec:
                   fi
                   echo "Checked $checked_users Shared Photos user directories; created $created_dirs."
                   SCRIPT
+                  )"
+                  printf '%s\n' "$out"
+                  case "$out" in
+                    *"Checked "*) ;;
+                    *)
+                      echo "The folder script did not run in the pod." >&2
+                      exit 1
+                      ;;
+                  esac
