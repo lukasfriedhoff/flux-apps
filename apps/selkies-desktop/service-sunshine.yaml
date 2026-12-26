@@ -2,9 +2,14 @@
 # ports on a MetalLB VIP. LAN and WireGuard only — Moonlight is UDP, so this
 # deliberately has no Ingress and never rides the Cloudflare tunnel.
 #
-# The web UI (47990, pairing and settings) is NOT listed: reach it with
-#   kubectl -n cloud-desktop port-forward deploy/selkies-desktop 47990:47990
-# and open https://localhost:47990.
+# The web UI (47990, pairing and settings) is on the VIP as well:
+# https://sunshine.lab.h4xx.io:47990 (self-signed certificate, Sunshine's own
+# login). The name is a static record on the RB5009 and Hiesfelder
+# routers (WireGuard DNS 10.1.90.1, which clients only ask for
+# ~lab.h4xx.io), not in public DNS. Moonlight can add
+# the host by the same name.
+# Same LAN/WireGuard-only reach as the stream ports — pairing needs the
+# client on the LAN anyway, so there is no public Ingress for it.
 #
 # externalTrafficPolicy Local: the VIP is announced from the node holding
 # the pod, and clients keep their source address (the NetworkPolicy matches
@@ -33,6 +38,10 @@ spec:
       protocol: TCP
       port: 47989
       targetPort: 47989
+    - name: web
+      protocol: TCP
+      port: 47990
+      targetPort: 47990
     - name: rtsp
       protocol: TCP
       port: 48010

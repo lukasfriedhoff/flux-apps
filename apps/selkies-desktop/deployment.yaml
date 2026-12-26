@@ -47,8 +47,9 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
-            # Sunshine (Moonlight): see service-sunshine.yaml. 47990 is the
-            # web UI, reachable through port-forward only.
+            # Sunshine (Moonlight): see service-sunshine.yaml. The web UI
+            # (47990) is on the VIP too but deliberately not declared here:
+            # a new containerPort would roll the pod and end the session.
             - name: sun-https
               containerPort: 47984
               protocol: TCP
