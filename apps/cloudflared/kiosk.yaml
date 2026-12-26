@@ -1,0 +1,100 @@
+# Second tunnel "homelab-kiosk": connectors run only on srv4 at the kiosk site
+# and route only the workloads that live there, straight to their Service.
+#
+# Why a separate tunnel and not a third replica of the main one: Cloudflare
+# sends a request to any connector of a tunnel and cannot be steered per
+# hostname. A connector of the main tunnel on srv4 would receive a share of
+# every site's traffic and haul it across the site-to-site tunnel to traefik
+# at Hiesfelder. With its own tunnel, a hostname opts in through its DNS target
+# (`external-dns.kubernetes.io/target: ${cloudflare_kiosk_tunnel_hostname}`)
+# and its traffic leaves through kiosk's own uplink.
+#
+# These routes bypass traefik: anything traefik enforced for a hostname
+# (path blocks, middlewares) has to be repeated here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudflared-kiosk-config
+  namespace: cloudflared
+data:
+  config.yaml: |
+    tunnel: ${cloudflare_kiosk_tunnel_id}
+    credentials-file: /etc/cloudflared/credentials.json
+    metrics: 0.0.0.0:20241
+    ingress:
+      # traefik keeps /metrics private (jellyfin-metrics-protected); so must we.
+      - hostname: jellyfin${public_host_suffix}.${delegating_domain}
+        path: ^/metrics
+        service: http_status:404
+      - hostname: jellyfin${public_host_suffix}.${delegating_domain}
+        service: http://jellyfin.media.svc.cluster.local:8096
+      - service: http_status:404
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared-kiosk
+  namespace: cloudflared
+  labels:
+    app: cloudflared-kiosk
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  # Both replicas share the one kiosk node: the second only covers restarts.
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cloudflared-kiosk
+  template:
+    metadata:
+      labels:
+        app: cloudflared-kiosk
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "20241"
+        prometheus.io/path: "/metrics"
+    spec:
+      nodeSelector:
+        h4xx.io/site: kiosk
+      tolerations:
+        - key: h4xx.io/site
+          operator: Equal
+          value: kiosk
+          effect: NoSchedule
+        - key: h4xx.io/gpu
+          operator: Exists
+      containers:
+        - name: cloudflared
+          image: cloudflare/cloudflared:2026.12.2
+          args:
+            - tunnel
+            - --no-autoupdate
+            - --config
+            - /etc/cloudflared/config.yaml
+            - run
+          volumeMounts:
+            - name: cloudflared-config
+              mountPath: /etc/cloudflared/config.yaml
+              subPath: config.yaml
+            - name: cloudflared-creds
+              mountPath: /etc/cloudflared/credentials.json
+              subPath: credentials.json
+          resources:
+            requests:
+              memory: 64Mi
+              cpu: 10m
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: cloudflared-config
+          configMap:
+            name: cloudflared-kiosk-config
+        - name: cloudflared-creds
+          secret:
+            secretName: ${cloudflare_kiosk_tunnel_secret_name}
