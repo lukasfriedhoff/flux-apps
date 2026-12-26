@@ -11,6 +11,7 @@ resources:
   - postgres-repair-acl-rbac.yaml
   - postgres-repair-acl-job.yaml
   - migrate-app-pvc-job.yaml
+  - shared-userdirs-app.yaml
   - shared-photos-userdirs-cronjob.yaml
   - shared-memes-userdirs-cronjob.yaml
   - scheduled-backup.yaml

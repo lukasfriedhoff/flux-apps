@@ -1356,6 +1356,10 @@ spec:
           enable_custom_app_if_present notes /var/www/html/custom_apps/notes/appinfo/info.xml || true
           enable_custom_app_if_present drawio /var/www/html/custom_apps/drawio/appinfo/info.xml || true
           enable_custom_app_if_present integration_paperless /var/www/html/custom_apps/integration_paperless/appinfo/info.xml || true
+          # Creates a new user's Photos and Memes folders when the account is
+          # created, so those storages work at the first login. The userdirs
+          # CronJobs stay as the safety net.
+          enable_custom_app_if_present shared_userdirs /var/www/html/custom_apps/shared_userdirs/appinfo/info.xml || true
           ensure_app_enabled serverinfo
           if enable_custom_app_if_present richdocuments /var/www/html/custom_apps/richdocuments/appinfo/info.xml; then
             occ_safe app:disable -n richdocumentscode
@@ -1632,10 +1636,25 @@ spec:
                 293f57dda0afc91e4222c38adb51b0bc846ec9409730a979ba0751e371872ea4 \
                 integration_paperless/appinfo/info.xml \
                 1.0.14
+              # shared_userdirs is this repo's own app (ConfigMap
+              # nextcloud-shared-userdirs-app), not a release tarball. It is
+              # copied file by file over what is there; nothing is removed.
+              local_app_src=/local-apps/shared_userdirs
+              if [ -f "$local_app_src/info.xml" ]; then
+                local_app="$target/shared_userdirs"
+                mkdir -p "$local_app/appinfo" "$local_app/lib/AppInfo" "$local_app/lib/Listener"
+                cp "$local_app_src/info.xml" "$local_app/appinfo/info.xml"
+                cp "$local_app_src/Application.php" "$local_app/lib/AppInfo/Application.php"
+                cp "$local_app_src/CreateUserDirs.php" "$local_app/lib/Listener/CreateUserDirs.php"
+                chown -R 33:33 "$local_app"
+              fi
           volumeMounts:
             - name: nextcloud-main
               mountPath: /var/www/html/custom_apps
               subPath: custom_apps
+            - name: shared-userdirs-app
+              mountPath: /local-apps/shared_userdirs
+              readOnly: true
         - name: wait-nextcloud-app
           image: alpine:3.24
           command:
@@ -1690,6 +1709,9 @@ spec:
         - name: music-shared
           mountPath: /shared-music
       extraVolumes:
+        - name: shared-userdirs-app
+          configMap:
+            name: nextcloud-shared-userdirs-app
         - name: photos-shared
           persistentVolumeClaim:
             claimName: ${nextcloud_photos_claim_name:=nextcloud-photos-shared}

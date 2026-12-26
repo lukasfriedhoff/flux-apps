@@ -1,0 +1,145 @@
+# Source of the shared_userdirs Nextcloud app. The seed-custom-apps init
+# container copies these three files into custom_apps/shared_userdirs
+# (appinfo/info.xml, lib/AppInfo/Application.php,
+# lib/Listener/CreateUserDirs.php) and the start script enables the app.
+# No braced dollar expressions in here: Flux substitutes those.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nextcloud-shared-userdirs-app
+  namespace: nextcloud
+data:
+  info.xml: |
+    <?xml version="1.0"?>
+    <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+        <id>shared_userdirs</id>
+        <name>Shared user directories</name>
+        <summary>Creates a new user's folder for every per-user local external storage</summary>
+        <description><![CDATA[A local external storage whose path contains $user (Photos, Memes) fails for a user whose folder does not exist yet. This app creates that folder at the moment the account is created, so the storage works at the first login. It reads the storages from the external storage settings and has no settings of its own.]]></description>
+        <version>1.0.0</version>
+        <licence>agpl</licence>
+        <author>h4xx homelab</author>
+        <namespace>SharedUserdirs</namespace>
+        <category>files</category>
+        <dependencies>
+            <nextcloud min-version="33" max-version="35"/>
+        </dependencies>
+    </info>
+  Application.php: |
+    <?php
+
+    declare(strict_types=1);
+
+    namespace OCA\SharedUserdirs\AppInfo;
+
+    use OCA\SharedUserdirs\Listener\CreateUserDirs;
+    use OCP\AppFramework\App;
+    use OCP\AppFramework\Bootstrap\IBootContext;
+    use OCP\AppFramework\Bootstrap\IBootstrap;
+    use OCP\AppFramework\Bootstrap\IRegistrationContext;
+    use OCP\User\Events\UserCreatedEvent;
+
+    class Application extends App implements IBootstrap {
+    	public const APP_ID = 'shared_userdirs';
+
+    	public function __construct() {
+    		parent::__construct(self::APP_ID);
+    	}
+
+    	public function register(IRegistrationContext $context): void {
+    		// Account creation only. The login events also fire for every
+    		// request a sync client authenticates with its token, and a storage
+    		// lookup on each of those would cost far more than it could fix.
+    		$context->registerEventListener(UserCreatedEvent::class, CreateUserDirs::class);
+    	}
+
+    	public function boot(IBootContext $context): void {
+    	}
+    }
+  CreateUserDirs.php: |
+    <?php
+
+    declare(strict_types=1);
+
+    namespace OCA\SharedUserdirs\Listener;
+
+    use OCA\Files_External\Service\GlobalStoragesService;
+    use OCP\EventDispatcher\Event;
+    use OCP\EventDispatcher\IEventListener;
+    use OCP\Server;
+    use OCP\User\Events\UserCreatedEvent;
+    use Psr\Log\LoggerInterface;
+
+    /**
+     * A local external storage with $user in its path is a failed storage for a
+     * user whose folder does not exist, and stays one for ten minutes after the
+     * folder appears. The sign-in app creates the account and logs the user in
+     * within one request, so the folder has to exist before that request sets up
+     * the user's files: this runs on account creation, ahead of the login.
+     *
+     * @template-implements IEventListener<Event>
+     */
+    class CreateUserDirs implements IEventListener {
+    	public function __construct(
+    		private LoggerInterface $logger,
+    	) {
+    	}
+
+    	public function handle(Event $event): void {
+    		if (!($event instanceof UserCreatedEvent)) {
+    			return;
+    		}
+    		// Nothing in here may stop an account from being created: a missing
+    		// folder is repaired by the userdirs CronJobs within minutes.
+    		try {
+    			$this->createFor($event->getUid());
+    		} catch (\Throwable $e) {
+    			$this->logger->warning('Could not create user folders: ' . $e->getMessage(), [
+    				'app' => 'shared_userdirs',
+    				'exception' => $e,
+    			]);
+    		}
+    	}
+
+    	private function createFor(string $uid): void {
+    		// The id becomes a path component.
+    		if ($uid === '' || $uid === '.' || str_contains($uid, '..')
+    			|| str_contains($uid, '/') || str_contains($uid, "\0")) {
+    			return;
+    		}
+
+    		$storages = Server::get(GlobalStoragesService::class)->getAllStorages();
+    		foreach ($storages as $storage) {
+    			if ($storage->getBackend()->getIdentifier() !== 'local') {
+    				continue;
+    			}
+    			$datadir = $storage->getBackendOption('datadir');
+    			if (!is_string($datadir) || !str_contains($datadir, '$user')) {
+    				continue;
+    			}
+    			$path = rtrim(str_replace('$user', $uid, $datadir), '/');
+    			if ($path === '' || is_dir($path)) {
+    				continue;
+    			}
+    			// Only the user's own level: a missing parent means the volume
+    			// is not mounted, and creating it would hide that.
+    			if (!is_dir(dirname($path))) {
+    				$this->logger->warning('Parent of ' . $path . ' is missing; not creating it.', [
+    					'app' => 'shared_userdirs',
+    				]);
+    				continue;
+    			}
+    			if (@mkdir($path, 0770) || is_dir($path)) {
+    				@chmod($path, 0770);
+    				$this->logger->info('Created ' . $path . ' for new user ' . $uid, [
+    					'app' => 'shared_userdirs',
+    				]);
+    			} else {
+    				$this->logger->warning('Could not create ' . $path, [
+    					'app' => 'shared_userdirs',
+    				]);
+    			}
+    		}
+    	}
+    }
