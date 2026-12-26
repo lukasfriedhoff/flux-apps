@@ -16,7 +16,7 @@ spec:
       # 22.x renames the ruler StatefulSet's governing service to
       # loki-ruler-headless (immutable): delete that StatefulSet with
       # --cascade=orphan while the HR is suspended, then resume.
-      version: 22.6.0
+      version: 22.7.0
       sourceRef:
         kind: HelmRepository
         name: grafana-community
