@@ -1,0 +1,8 @@
+# kubernetes-sigs/agent-sandbox: Sandbox CRD + controller (core + extensions).
+# sandbox-with-extensions.yaml is the unmodified release manifest, pinned:
+#   https://github.com/kubernetes-sigs/agent-sandbox/releases/download/v1.0.15/sandbox-with-extensions.yaml
+# To upgrade, replace the file with the new release's and update the tag here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - sandbox-with-extensions.yaml
