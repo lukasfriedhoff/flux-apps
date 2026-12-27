@@ -4,7 +4,7 @@ namespace: cloud-desktop
 resources:
   - deployment.yaml
   - service.yaml
-  - service-sunshine.yaml
   - ingress.yaml
   - pvc.yaml
+  - home-kiosk.yaml
   - networkpolicy.yaml

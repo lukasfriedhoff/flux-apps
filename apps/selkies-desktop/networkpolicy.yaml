@@ -22,8 +22,8 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
-    # Sunshine's stream ports (service-sunshine.yaml), from the LAN and
-    # WireGuard ranges behind the VIP but not from other pods. Clients are
+    # Sunshine's stream ports (hostPorts on srv4, see deployment.yaml), from
+    # the LAN and WireGuard ranges but not from other pods. Clients are
     # paired by certificate; the web UI (47990) has Sunshine's own login.
     - from:
         - ipBlock:

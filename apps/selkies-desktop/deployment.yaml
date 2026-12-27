@@ -18,18 +18,37 @@ spec:
       labels:
         app.kubernetes.io/name: selkies-desktop
     spec:
-      # Capability selection, not hostname pinning: h4xx.io/* labels are
-      # derived from each node's facter report in the nix repo.
-      #
-      # SOFTWARE MODE (since 2026-11-15): the desktop renders with Pixman /
-      # llvmpipe and encodes with x264 on CPU, so it wants a performance-
-      # class node and stays off the GPU node (srv8 is memory-tight and its
-      # iGPU encoder has wedged before). To go back to GPU encode, select
-      # `h4xx.io/gpu.vaapi: "true"` here and make the `dri` volume the
-      # hostPath /dev/dri (DirectoryOrCreate) again; the image picks the
-      # matching VA-API driver (radeonsi/iHD) from the render node itself.
-      nodeSelector:
-        h4xx.io/power.class: performance
+      # GPU MODE on srv4 (since 2026-12-27): Radeon RX 7900 XTX, VA-API
+      # encode (H.264/HEVC/AV1) for Sunshine and Selkies. srv4 stands at the
+      # kiosk site, the same site as the RB5009 that WireGuard clients
+      # terminate on, so Moonlight no longer crosses the site-to-site tunnel.
+      # Hard requirements: srv4 (the home is a local volume there,
+      # home-kiosk.yaml) and a VA-API GPU. Way back to software mode:
+      # nodeSelector `h4xx.io/power.class: performance`, the Longhorn home
+      # (selkies-desktop-home), `dri` as an emptyDir, and a Sunshine
+      # LoadBalancer Service on a MetalLB VIP (git history: service-sunshine).
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - srv4
+                  - key: h4xx.io/gpu.vaapi
+                    operator: In
+                    values:
+                      - "true"
+      tolerations:
+        - key: h4xx.io/site
+          operator: Equal
+          value: kiosk
+          effect: NoSchedule
+        - key: h4xx.io/gpu
+          operator: Equal
+          value: "true"
+          effect: PreferNoSchedule
       # The desktop needs no API access, and the token mount pre-creates
       # /var/run as a real directory — which shadows NixOS' /var/run -> /run
       # symlink and crash-loops nsncd (and hides /var/run/dbus).
@@ -47,26 +66,39 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
-            # Sunshine (Moonlight): see service-sunshine.yaml. The web UI
-            # (47990) is on the VIP too but deliberately not declared here:
-            # a new containerPort would roll the pod and end the session.
+            # Sunshine (Moonlight) on srv4's own addresses via hostPort:
+            # MetalLB's VIPs are Hiesfelder L2 and cannot be announced from
+            # the kiosk site. sunshine.lab.h4xx.io points at srv4's node
+            # address 10.1.30.14 (static record on both MikroTik routers);
+            # LAN/WireGuard only, see networkpolicy.yaml. 47990 is the web
+            # UI (pairing; self-signed certificate, Sunshine's own login).
             - name: sun-https
               containerPort: 47984
+              hostPort: 47984
               protocol: TCP
             - name: sun-http
               containerPort: 47989
+              hostPort: 47989
+              protocol: TCP
+            - name: sun-web
+              containerPort: 47990
+              hostPort: 47990
               protocol: TCP
             - name: sun-rtsp
               containerPort: 48010
+              hostPort: 48010
               protocol: TCP
             - name: sun-video
               containerPort: 47998
+              hostPort: 47998
               protocol: UDP
             - name: sun-control
               containerPort: 47999
+              hostPort: 47999
               protocol: UDP
             - name: sun-audio
               containerPort: 48000
+              hostPort: 48000
               protocol: UDP
           # Auth (Authelia-only, basic auth off) and env are baked into the
           # NixOS config (lukasf.selkies in hosts/personal/cloud-desktop);
@@ -129,18 +161,19 @@ spec:
       volumes:
         - name: home
           persistentVolumeClaim:
-            claimName: selkies-desktop-home
+            claimName: selkies-desktop-home-kiosk
         - name: shm
           emptyDir:
             medium: Memory
             sizeLimit: ${selkies_shm_size}
-        # Software mode: an empty /dev/dri hides every render node, so
-        # pixelflux composites with Pixman ("Renderer: software (Pixman), no
-        # render node") and encodes with x264, and Mesa falls back to
-        # llvmpipe for the desktop's own GL. GPU mode mounts the node's
-        # /dev/dri here instead (hostPath, DirectoryOrCreate).
+        # GPU mode: the node's render nodes (amdgpu, radeonsi VA-API); the
+        # image picks the matching VA-API driver from the render node.
+        # Software mode would be an emptyDir here, which hides every render
+        # node (Pixman compositing, x264, llvmpipe).
         - name: dri
-          emptyDir: {}
+          hostPath:
+            path: /dev/dri
+            type: Directory
         - name: run
           emptyDir:
             medium: Memory

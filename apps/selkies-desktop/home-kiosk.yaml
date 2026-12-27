@@ -1,0 +1,53 @@
+# Node-local home for the desktop on srv4 (kiosk site), same pattern as
+# Jellyfin's kiosk volumes (flux-app-media apps/media/jellyfin-kiosk-storage).
+#
+# srv4 runs no Longhorn, and a Longhorn volume attached from Hiesfelder
+# would put the home behind the site-to-site tunnel. The directory is
+# created (1000:1000, 0700) before first use; a `local` volume never creates
+# its path. Not covered by Longhorn backups.
+#
+# The previous Longhorn home (pvc.yaml, selkies-desktop-home) is kept,
+# unmounted, as the way back to Hiesfelder.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: selkies-desktop-home-kiosk
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: cloud-desktop
+    name: selkies-desktop-home-kiosk
+  local:
+    path: /var/lib/longhorn-disk5/k8s-local/cloud-desktop-home
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - srv4
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: selkies-desktop-home-kiosk
+  namespace: cloud-desktop
+  labels:
+    app.kubernetes.io/name: selkies-desktop
+  annotations:
+    # Create-only: a PVC spec is immutable, so Flux must not re-apply it.
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: selkies-desktop-home-kiosk
+  resources:
+    requests:
+      storage: 20Gi
