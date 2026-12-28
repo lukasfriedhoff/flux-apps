@@ -23,7 +23,7 @@ spec:
         kind: HelmRepository
         name: bjw-s
         namespace: cryo
-      version: 5.4.0
+      version: 5.5.2
   install:
     remediation:
       retries: 3
