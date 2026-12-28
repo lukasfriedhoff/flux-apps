@@ -352,12 +352,6 @@ spec:
             limits:
               cpu: ${matrix_bridge_limits_cpu}
               memory: ${matrix_bridge_limits_memory}
-          readinessProbe:
-            httpGet:
-              path: /_matrix/mau/ready
-              port: 29343
-            initialDelaySeconds: 5
-            periodSeconds: 15
           volumeMounts:
             - name: irc-data
               mountPath: /data
