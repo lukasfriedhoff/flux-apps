@@ -74,6 +74,13 @@ spec:
                 printf '%s\n' 'enable_authenticated_media: false' >> /config/server.yaml
               fi
               sed -i '\#^[[:space:]]*-[[:space:]]*/wadata/registration.yaml[[:space:]]*$#d' /config/server.yaml
+              # The IRC (ICCCQ) bridge is registered here rather than in the
+              # encrypted seed: add its registration once, after the list key.
+              if ! grep -Eq '^[[:space:]]*-[[:space:]]*/ircdata/registration.yaml[[:space:]]*$' /config/server.yaml; then
+                sed -i 's#^app_service_config_files:[[:space:]]*$#&\n  - /ircdata/registration.yaml#' /config/server.yaml
+                grep -Eq '^[[:space:]]*-[[:space:]]*/ircdata/registration.yaml[[:space:]]*$' /config/server.yaml \
+                  || { echo "could not register the IRC bridge: no app_service_config_files list" >&2; exit 1; }
+              fi
               # Prometheus metrics on a listener of their own. They must not go
               # on the 8008 listener: the ingress routes /_synapse publicly, so
               # enabling the metrics resource there would publish
@@ -330,6 +337,10 @@ spec:
               mountPath: /discorddata/registration.yaml
               subPath: registration.yaml
               readOnly: true
+            - name: irc-config
+              mountPath: /ircdata/registration.yaml
+              subPath: registration.yaml
+              readOnly: true
       volumes:
         - name: synapse-data
           persistentVolumeClaim:
@@ -359,3 +370,6 @@ spec:
         - name: discord-config
           secret:
             secretName: matrix-discord-config
+        - name: irc-config
+          secret:
+            secretName: matrix-irc-config

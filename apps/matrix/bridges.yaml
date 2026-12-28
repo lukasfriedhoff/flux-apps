@@ -284,3 +284,87 @@ spec:
         - name: discord-config
           secret:
             secretName: matrix-discord-config
+---
+# mautrix-irc for ICCCQ (icccq.net): IRC over WebSocket, built with local
+# patches in mautrix-images. Puppeting only (relay off): every Matrix user
+# logs in with their own ICCCQ number. State is SQLite on the PVC.
+apiVersion: v1
+kind: Service
+metadata:
+  name: irc
+  namespace: matrix
+spec:
+  selector:
+    app.kubernetes.io/name: irc
+  ports:
+    - name: http
+      port: 29343
+      targetPort: 29343
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: irc
+  namespace: matrix
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 100%
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: irc
+  template:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
+      labels:
+        app.kubernetes.io/name: irc
+    spec:
+      securityContext:
+        fsGroup: 1337
+      initContainers:
+        - name: irc-config-bootstrap
+          image: busybox:1.38
+          command:
+            - /bin/sh
+            - -ceu
+            - |
+              cp /seed/config.yaml /data/config.yaml
+              cp /seed/registration.yaml /data/registration.yaml
+              chown 1337:1337 /data/config.yaml /data/registration.yaml
+              chmod 0600 /data/config.yaml /data/registration.yaml
+          volumeMounts:
+            - name: irc-data
+              mountPath: /data
+            - name: irc-config
+              mountPath: /seed
+              readOnly: true
+      containers:
+        - name: irc
+          image: ${matrix_irc_image:=harbor.h4xx.io/mautrix/irc}:${matrix_irc_image_tag}
+          resources:
+            requests:
+              cpu: ${matrix_bridge_requests_cpu}
+              memory: ${matrix_bridge_requests_memory}
+            limits:
+              cpu: ${matrix_bridge_limits_cpu}
+              memory: ${matrix_bridge_limits_memory}
+          readinessProbe:
+            httpGet:
+              path: /_matrix/mau/ready
+              port: 29343
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          volumeMounts:
+            - name: irc-data
+              mountPath: /data
+      volumes:
+        - name: irc-data
+          persistentVolumeClaim:
+            claimName: matrix-irc-data
+        - name: irc-config
+          secret:
+            secretName: matrix-irc-config
