@@ -158,6 +158,14 @@ spec:
             - name: sunshine-credentials
               mountPath: /var/lib/sunshine-credentials
               readOnly: true
+            # Login password hash of the desktop user (nix repo:
+            # users.users.lukasf.hashedPasswordFile = /var/lib/login-password/hash),
+            # read by the NixOS activation at container start. Root-only:
+            # activation runs as root, and no fsGroup re-owns the files.
+            # Images without that option ignore the mount.
+            - name: login-password
+              mountPath: /var/lib/login-password
+              readOnly: true
       volumes:
         - name: home
           persistentVolumeClaim:
@@ -189,3 +197,10 @@ spec:
           secret:
             secretName: sunshine-web-credentials
             defaultMode: 0444
+        # Optional, so the pod still starts on a cluster without the secret
+        # (the user then has no login password, as before).
+        - name: login-password
+          secret:
+            secretName: cloud-desktop-login-password
+            defaultMode: 0400
+            optional: true
