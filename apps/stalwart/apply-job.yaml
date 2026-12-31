@@ -4,7 +4,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: stalwart-apply-${stalwart_plan_revision:=10}
+  name: stalwart-apply-${stalwart_plan_revision:=11}
   namespace: mail
 spec:
   backoffLimit: 10
@@ -33,11 +33,6 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: stalwart-ldap-bind
-                  key: password
-            - name: RELAY_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: stalwart-relay-credentials
                   key: password
             - name: DKIM_DEFAULT_KEY
               valueFrom:
@@ -68,8 +63,6 @@ spec:
               plan = open('/plan/plan.ndjson.template').read()
               plan = plan.replace('"__LLDAP_BIND_SECRET__"',
                                   json.dumps(os.environ['LLDAP_BIND_SECRET']))
-              plan = plan.replace('"__RELAY_SECRET__"',
-                                  json.dumps(os.environ['RELAY_SECRET']))
               plan = plan.replace('"__DKIM_DEFAULT_KEY__"',
                                   json.dumps(os.environ['DKIM_DEFAULT_KEY']))
               for line in plan.splitlines():

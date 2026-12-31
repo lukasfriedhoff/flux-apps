@@ -80,7 +80,7 @@ spec:
             # Stalwart in-cluster submission (plain AUTH, no TLS: Django
             # verifies certs and there is no valid in-cluster cert yet; the
             # port is fenced to this namespace). Stalwart keeps a copy in the
-            # sender account and relays out via maddy on ionos1.
+            # sender account and delivers to the recipient MX itself.
             - name: PRETALX_MAIL_HOST
               value: ${pretalx_mail_host:=stalwart.mail.svc.cluster.local}
             - name: PRETALX_MAIL_PORT
@@ -229,7 +229,7 @@ spec:
             # Stalwart in-cluster submission (plain AUTH, no TLS: Django
             # verifies certs and there is no valid in-cluster cert yet; the
             # port is fenced to this namespace). Stalwart keeps a copy in the
-            # sender account and relays out via maddy on ionos1.
+            # sender account and delivers to the recipient MX itself.
             - name: PRETALX_MAIL_HOST
               value: ${pretalx_mail_host:=stalwart.mail.svc.cluster.local}
             - name: PRETALX_MAIL_PORT

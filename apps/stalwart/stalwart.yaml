@@ -172,10 +172,9 @@ spec:
               mountPath: /etc/stalwart
             - name: data
               mountPath: /var/lib/stalwart
-            # cert-manager cert for mail.hackimpott.de. Optional: it can only
-            # be issued (http-01) once the public A record points at ionos1;
-            # until then STARTTLS uses Stalwart's built-in self-signed cert.
-            # Wiring it in = a File-backed Certificate object, see runbook.
+            # cert-manager cert for mail.hackimpott.de (http-01, needs the
+            # public A record at ionos1). Registered as the default
+            # File-backed Certificate by the apply plan.
             - name: tls
               mountPath: /etc/stalwart-tls
               readOnly: true
