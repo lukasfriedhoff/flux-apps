@@ -8,6 +8,7 @@ data:
   attic_namespace: nix-cache
   attic_service_name: attic
   attic_service_port: "8080"
+  attic_internal_service_port: "8081"
   attic_image: ghcr.io/zhaofengli/attic:latest
   attic_image_pull_policy: IfNotPresent
   attic_replicas: "1"

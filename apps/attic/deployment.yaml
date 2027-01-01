@@ -111,6 +111,127 @@ spec:
           volumeMounts:
             - name: storage
               mountPath: /var/lib/atticd/storage
+        # Second API server for uploaders inside the cluster, same database and
+        # storage, on its own port.
+        #
+        # `attic push` does not upload to the URL it logged in with. It reads
+        # the cache config first and switches to the api-endpoint the server
+        # advertises there. The server above advertises the public URL, as it
+        # must for clients outside the cluster, so an in-cluster client that
+        # logged in against the Service still sent every NAR through the
+        # public route. A NAR is one request, and Cloudflare's tunnel answers
+        # anything past ~100 MB with 413 Payload Too Large.
+        #
+        # This instance has no api-endpoint. atticd then builds the advertised
+        # endpoint from the Host header of the request, so a client that
+        # reaches it through the Service is sent back to the Service and the
+        # upload never leaves the cluster. Nothing else differs: same token
+        # secret, so the same tokens are valid on both ports.
+        #
+        # Not routed by the Ingress, on purpose. Upstream marks a derived
+        # endpoint as unfit for a public server, and the public route keeps
+        # its configured one.
+        - name: atticd-internal
+          image: ${attic_image}
+          imagePullPolicy: ${attic_image_pull_policy}
+          ports:
+            - name: http-internal
+              containerPort: 8081
+              protocol: TCP
+          envFrom:
+            - secretRef:
+                name: ${attic_server_secret_name}
+          env:
+            - name: ATTIC_LISTEN
+              value: 0.0.0.0:8081
+            - name: ATTIC_STORAGE_PATH
+              value: /var/lib/atticd/storage
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ${attic_postgres_cluster_name}-app
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ${attic_postgres_cluster_name}-app
+                  key: password
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: ${attic_postgres_cluster_name}-app
+                  key: host
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: ${attic_postgres_cluster_name}-app
+                  key: port
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: ${attic_postgres_cluster_name}-app
+                  key: dbname
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              set -euo pipefail
+              mkdir -p /tmp
+              cat > /tmp/attic-internal.toml <<EOF_CONFIG
+              listen = "$${ATTIC_LISTEN}"
+
+              [chunking]
+              nar-size-threshold = 65536
+              min-size = 16384
+              avg-size = 65536
+              max-size = 262144
+
+              [database]
+              url = "postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@$${POSTGRES_HOST}:$${POSTGRES_PORT}/$${POSTGRES_DB}"
+
+              [storage]
+              type = "local"
+              path = "$${ATTIC_STORAGE_PATH}"
+              EOF_CONFIG
+
+              # The container above owns the schema: it migrates, then listens.
+              # Serving before that would run this instance against a schema
+              # older than its code, and migrating from both would race.
+              until wget -q -O /dev/null http://127.0.0.1:8080/; do
+                echo "waiting for the main atticd to finish its migrations"
+                sleep 2
+              done
+
+              # api-server only: the garbage collector runs in the monolithic
+              # instance and must not run twice.
+              exec atticd -f /tmp/attic-internal.toml --mode api-server
+          # The wait above has no upper bound of its own; this gives it ten
+          # minutes before the kubelet restarts the container.
+          startupProbe:
+            tcpSocket:
+              port: http-internal
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: http-internal
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http-internal
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: ${attic_requests_cpu}
+              memory: ${attic_requests_memory}
+              ephemeral-storage: ${attic_requests_ephemeral_storage}
+            limits:
+              cpu: ${attic_limits_cpu}
+              memory: ${attic_limits_memory}
+              ephemeral-storage: ${attic_limits_ephemeral_storage}
+          volumeMounts:
+            - name: storage
+              mountPath: /var/lib/atticd/storage
       volumes:
         - name: storage
           persistentVolumeClaim:
