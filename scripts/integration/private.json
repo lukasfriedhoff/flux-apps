@@ -1,0 +1,7 @@
+{
+  "dashboard/dashboard/": "portal",
+  "jellyfin/metrics": "plain",
+  "git/metrics": "plain",
+  "blog/": "portal",
+  "nextcloud/status.php": [200]
+}

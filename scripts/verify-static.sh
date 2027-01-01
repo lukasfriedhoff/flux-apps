@@ -15,6 +15,9 @@ if ! yq --version 2>&1 | grep -q 'mikefarah'; then
   exit 1
 fi
 
+# Fixtures exercise the integration clients without Kubernetes credentials.
+python3 -B -m unittest discover -s scripts/integration
+bash ./apps/icarus/tests/verify-backup-recovery.sh
 ./scripts/verify-forwardauth-boundaries.sh
 ./scripts/verify-webui-network-policies.sh
 ./apps/cloudflared/tests/verify-ingress-hosts.sh

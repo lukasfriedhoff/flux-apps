@@ -55,7 +55,7 @@ expect() {
 echo '{"items":[]}' > "$work/backups"
 echo '{"items":[{"metadata":{"name":"vol"}}]}' > "$work/volumes"
 expect fail "$freshness"
-echo '{"items":[{"metadata":{"name":"vol","labels":{"recurring-job-group.longhorn.io/default":"enabled"}}}]}' > "$work/volumes"
+echo '{"items":[{"metadata":{"name":"vol","creationTimestamp":"2020-01-01T00:00:00Z","labels":{"recurring-job-group.longhorn.io/default":"enabled"}}}]}' > "$work/volumes"
 expect fail "$freshness"
 printf '{"items":[{"spec":{"volumeName":"vol"},"status":{"lastBackupAt":"%s"}}]}\n' "$(date -u +%FT%TZ)" > "$work/backups"
 expect pass "$freshness"

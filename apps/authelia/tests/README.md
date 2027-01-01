@@ -2,6 +2,9 @@
 
 This test exercises the testing overlay through login-surface checks and (optionally) full Authelia-authenticated OIDC flows.
 
+For the production route, policy, browser and workload checks, see the
+[application and task integration tests](../../../scripts/integration/README.md).
+
 ## Offline policy regression
 
 ```bash
