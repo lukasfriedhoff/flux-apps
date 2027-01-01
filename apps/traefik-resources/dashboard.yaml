@@ -6,7 +6,8 @@ metadata:
 spec:
   forwardAuth:
     address: http://authelia.authelia.svc.cluster.local/api/verify
-    trustForwardHeader: true
+    # false: true let clients skip the login by sending X-Forwarded-Host.
+    trustForwardHeader: false
     authRequestHeaders:
       - Authorization
       - Cookie
@@ -24,7 +25,8 @@ metadata:
 spec:
   forwardAuth:
     address: http://authelia.authelia.svc.cluster.local/api/verify?rd=https://auth${public_host_suffix}.${delegating_domain}
-    trustForwardHeader: true
+    # false: true let clients skip the login by sending X-Forwarded-Host.
+    trustForwardHeader: false
     authRequestHeaders:
       - Authorization
       - Cookie
