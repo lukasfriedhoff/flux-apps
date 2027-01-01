@@ -21,7 +21,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: mimirtool
-              image: grafana/mimirtool:3.2.7
+              image: grafana/mimirtool:3.2.8
               args:
                 - rules
                 - load
