@@ -50,10 +50,16 @@ if [ "$wildcard_line" -ge "$fallback_line" ]; then
   fail "wildcard route must precede terminal 404 route"
 fi
 
-printf '%s\n' "$config" | awk '
-  /hostname: "\$\{delegating_domain\}"/ { apex = 1 }
-  apex && /service: https:\/\/traefik\.traefik\.svc\.cluster\.local:443/ { service = 1 }
-  END { exit !(apex && service) }
-' || fail "apex-domain route does not target Traefik"
+for line in "$apex_line" "$wildcard_line"; do
+  service="$(awk -v line="$line" 'NR == line+1 {print $2}' <<<"$config")"
+  [ "$service" = "http://127.0.0.1:7080" ] || fail "public HTTP must use the loopback origin proxy"
+done
 
-printf '[cloudflared-test] apex and wildcard routes are ordered correctly\n'
+proxy="$(yq -r '.data."haproxy.cfg"' "$repo_root/apps/cloudflared/origin-proxy.yaml")"
+for required in 'bind 127.0.0.1:7080' 'http-request set-src req.hdr_ip(CF-Connecting-IP)' \
+  'http-request del-header X-Forwarded- -m beg' 'http-reuse never' \
+  'send-proxy-v2 ssl verify required' 'verifyhost traefik.${delegating_domain}'; do
+  grep -Fq "$required" <<<"$proxy" || fail "missing proxy safeguard: $required"
+done
+
+printf '[cloudflared-test] private hosts blocked, public HTTP uses validated origin proxy\n'

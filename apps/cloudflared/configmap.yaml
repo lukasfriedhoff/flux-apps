@@ -11,12 +11,10 @@ data:
     ingress:
       - hostname: nix-builder${public_host_suffix}.${delegating_domain}
         service: ssh://${nix_remote_builder_service_name}.${nix_remote_builder_namespace}.svc.cluster.local:${nix_remote_builder_ssh_port}
-      - hostname: blog${public_host_suffix}.${delegating_domain}
-        service: http://127.0.0.1:7080
+      # The loopback-only origin proxy forwards the edge client address
+      # via PROXY v2 over a certificate-verified connection to Traefik.
       - hostname: "${delegating_domain}"
-        service: https://traefik.traefik.svc.cluster.local:443
-        originRequest:
-          originServerName: traefik.${delegating_domain}
+        service: http://127.0.0.1:7080
       # Keep private administration and telemetry off the public tunnel,
       # even if a DNS record remains or a public router is added by mistake.
       - hostname: dashboard${public_host_suffix}.${delegating_domain}
@@ -28,7 +26,5 @@ data:
       - hostname: traces${public_host_suffix}.${delegating_domain}
         service: http_status:404
       - hostname: "*.${delegating_domain}"
-        service: https://traefik.traefik.svc.cluster.local:443
-        originRequest:
-          originServerName: traefik.${delegating_domain}
+        service: http://127.0.0.1:7080
       - service: http_status:404
