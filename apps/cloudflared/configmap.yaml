@@ -14,6 +14,16 @@ data:
         service: https://traefik.traefik.svc.cluster.local:443
         originRequest:
           originServerName: traefik.${delegating_domain}
+      # Keep private administration and telemetry off the public tunnel,
+      # even if a DNS record remains or a public router is added by mistake.
+      - hostname: dashboard${public_host_suffix}.${delegating_domain}
+        service: http_status:404
+      - hostname: metrics${public_host_suffix}.${delegating_domain}
+        service: http_status:404
+      - hostname: logs${public_host_suffix}.${delegating_domain}
+        service: http_status:404
+      - hostname: traces${public_host_suffix}.${delegating_domain}
+        service: http_status:404
       - hostname: "*.${delegating_domain}"
         service: https://traefik.traefik.svc.cluster.local:443
         originRequest:

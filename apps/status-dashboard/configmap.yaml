@@ -68,30 +68,30 @@ data:
         interval: 1m
         conditions:
           - "[STATUS] == 200"
-      - name: Traefik Dashboard
+      - name: Traefik Dashboard (public access blocked)
         group: Monitoring
         url: https://dashboard${public_host_suffix}.${delegating_domain}/dashboard/
         interval: 1m
         conditions:
-          - "[STATUS] < 500"
+          - "[STATUS] == 404"
       - name: Metrics Ingest
         group: Monitoring
-        url: https://metrics${public_host_suffix}.${delegating_domain}/ready
+        url: http://mimir-distributor.monitoring.svc.cluster.local:8080/ready
         interval: 1m
         conditions:
-          - "[STATUS] < 500"
+          - "[STATUS] == 200"
       - name: Logs Ingest
         group: Monitoring
-        url: https://logs${public_host_suffix}.${delegating_domain}/ready
+        url: http://loki-distributor.monitoring.svc.cluster.local:3100/ready
         interval: 1m
         conditions:
-          - "[STATUS] < 500"
+          - "[STATUS] == 200"
       - name: Traces Ingest
         group: Monitoring
-        url: https://traces${public_host_suffix}.${delegating_domain}/
+        url: http://tempo-distributor.monitoring.svc.cluster.local:3200/ready
         interval: 1m
         conditions:
-          - "[STATUS] < 500"
+          - "[STATUS] == 200"
       - name: Nix Cache
         group: Build
         url: https://nix${public_host_suffix}.${delegating_domain}/nix-cache-info

@@ -24,11 +24,23 @@ line_number() {
 
 apex_line="$(line_number 'hostname: "${delegating_domain}"')"
 wildcard_line="$(line_number 'hostname: "*.${delegating_domain}"')"
-fallback_line="$(line_number 'service: http_status:404')"
+fallback_line="$(printf '%s\n' "$config" | awk '/^  - service: http_status:404/ {print NR; exit}')"
 
 [ -n "$apex_line" ] || fail "missing apex-domain tunnel route"
 [ -n "$wildcard_line" ] || fail "missing wildcard tunnel route"
 [ -n "$fallback_line" ] || fail "missing terminal 404 route"
+
+for host in dashboard metrics logs traces; do
+  # Resolve the first host-specific match before the wildcard. The next
+  # line must deny the request locally rather than connect to an origin.
+  printf '%s\n' "$config" | awk -v host="${host}" -v wildcard="$wildcard_line" '
+    NR < wildcard && $1 == "-" && $2 == "hostname:" &&
+      $3 == host "${public_host_suffix}.${delegating_domain}" {
+        getline; denied = ($1 == "service:" && $2 == "http_status:404"); exit
+      }
+    END { exit !denied }
+  ' || fail "$host must be explicitly blocked before the tunnel wildcard"
+done
 
 if [ "$apex_line" -ge "$wildcard_line" ]; then
   fail "apex-domain route must precede wildcard route"

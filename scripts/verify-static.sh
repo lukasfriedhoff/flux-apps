@@ -16,6 +16,8 @@ if ! yq --version 2>&1 | grep -q 'mikefarah'; then
 fi
 
 ./scripts/verify-forwardauth-boundaries.sh
+./scripts/verify-webui-network-policies.sh
+./apps/cloudflared/tests/verify-ingress-hosts.sh
 python3 ./apps/authelia/tests/verify-access-policy.py
 ./scripts/verify-app-manifests.sh
 bash ./scripts/verify-backup-jobs.sh
@@ -23,7 +25,6 @@ bash ./scripts/verify-backup-jobs.sh
 ./apps/monitoring/tests/verify-alerts.sh
 ./apps/monitoring/tests/verify-dashboards.sh
 
-./apps/cloudflared/tests/verify-ingress-hosts.sh
 ./apps/status-dashboard/tests/verify-status-coverage.sh
 ./apps/immich/tests/verify-nextcloud-storage.sh
 ./apps/immich/tests/verify-reloader-annotations.sh

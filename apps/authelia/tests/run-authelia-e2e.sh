@@ -378,22 +378,6 @@ assert_auth_gate_with_session() {
   log "${name}: auth gate status=${code}"
 }
 
-assert_post_json_200() {
-  local name="$1"
-  local url="$2"
-  local payload="$3"
-  local code
-  code="$(curl -sS -L --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
-    -H 'Content-Type: application/json' \
-    -X POST \
-    -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
-    -o "${WORK_DIR}/${name}.json" -w '%{http_code}' \
-    --data "$payload" \
-    "$url")"
-  [ "$code" = "200" ] || fail "${name}: expected HTTP 200 from ${url}, got ${code}"
-  log "${name}: HTTP 200"
-}
-
 check_jellyseerr_oidc_public_settings() {
   if ! command -v kubectl >/dev/null 2>&1; then
     log "kubectl not found; skipping jellyseerr public settings check."
@@ -465,12 +449,14 @@ log "Running unauthenticated login-surface checks"
 
 assert_public_http_200 authelia_home "${AUTHELIA_BASE}/"
 
+# Public tunnel routes for private operations must never reach an origin.
+for host in dashboard metrics logs traces; do
+  code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" -o /dev/null -w '%{http_code}' "https://$(cluster_host "$host")/")"
+  [ "$code" = 404 ] || fail "$host: expected private tunnel response, got $code"
+done
+
 for host in \
   "$(cluster_host blog)" \
-  "$(cluster_host dashboard)" \
-  "$(cluster_host logs)" \
-  "$(cluster_host metrics)" \
-  "$(cluster_host traces)" \
   "$(cluster_host sonarr)" \
   "$(cluster_host radarr)" \
   "$(cluster_host lidarr)" \
@@ -524,7 +510,6 @@ if [ "$AUTHELIA_EXPECTED_POLICY" = "two_factor" ]; then
   assert_http_200 collabora "https://$(cluster_host collabora)/"
 
   for host in \
-    "$(cluster_host dashboard)" \
     "$(cluster_host sonarr)" \
     "$(cluster_host radarr)" \
     "$(cluster_host lidarr)" \
@@ -538,9 +523,6 @@ if [ "$AUTHELIA_EXPECTED_POLICY" = "two_factor" ]; then
     assert_auth_gate_with_session "${host}_two_factor_gate" "https://${host}/"
   done
 
-  assert_auth_gate_with_session logs_ready_two_factor_gate "https://$(cluster_host logs)/loki/api/v1/status/buildinfo"
-  assert_auth_gate_with_session metrics_ready_two_factor_gate "https://$(cluster_host metrics)/ready"
-  assert_auth_gate_with_session traces_otlp_two_factor_gate "https://$(cluster_host traces)/v1/traces"
 
   complete_oidc_consent \
     "https://$(cluster_host grafana)/login/generic_oauth" \
@@ -582,7 +564,6 @@ if [ "$AUTHELIA_EXPECTED_POLICY" = "two_factor" ]; then
 fi
 
 # Session-backed checks across protected ingress hosts.
-assert_http_200 traefik_dashboard "https://$(cluster_host dashboard)/"
 assert_http_200 grafana "https://$(cluster_host grafana)/"
 assert_http_200 jellyseerr "https://$(cluster_host jellyseerr)/"
 assert_http_200 sonarr "https://$(cluster_host sonarr)/"
@@ -599,9 +580,6 @@ assert_http_200 immich_login_authed "https://$(cluster_host meme)/auth/login"
 assert_http_200 element_web_authed "https://$(cluster_host chat)/"
 assert_http_200 status_dashboard_authed "https://${STATUS_HOST}/"
 
-assert_http_200 logs_ready "https://$(cluster_host logs)/loki/api/v1/status/buildinfo"
-assert_http_200 metrics_ready "https://$(cluster_host metrics)/ready"
-assert_post_json_200 traces_otlp "https://$(cluster_host traces)/v1/traces" '{}'
 
 # OIDC login flows.
 complete_oidc_consent \

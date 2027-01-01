@@ -8,7 +8,7 @@ resources:
   - mimir-helm-release.yaml
   - tempo-helm-release.yaml
   - tempo-kafka.yaml
-  - ingress-ingest.yaml
+  # Collectors and Grafana use the private ClusterIP Services.
   - rules-sync
   - dashboards
   - smartctl-exporter

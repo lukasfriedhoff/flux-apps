@@ -13,6 +13,8 @@ done | yq -o=json '.' | jq -es '
   (all($gates[]; .spec.forwardAuth.trustForwardHeader == false)) and
   (["authelia-forwardauth","authelia-forwardauth-redirect","login","forgejo-authelia-forwardauth"]
     - [$gates[].metadata.name] == []) and
+  any(.[]; .kind=="IngressRoute" and .metadata.name=="traefik-dashboard" and
+    all(.spec.routes[]; [.middlewares[].name] == ["dashboard-private","authelia-forwardauth-redirect"])) and
   any(.[]; .kind=="IngressRoute" and .metadata.name=="forgejo-metrics-protected" and
     any(.spec.routes[]; (.match | contains("Host(`git") and contains("PathPrefix(`/metrics`)")) and
       .priority>=200 and any(.middlewares[]?; .name=="forgejo-authelia-forwardauth")))
@@ -24,4 +26,7 @@ mapfile -t files < <(git grep --untracked -lE 'forwardAuth[[:space:]]*:' -- 'app
 yq -o=json 'select(.kind == "Middleware" and .spec.forwardAuth != null)' "${files[@]}" |
   jq -es 'length >= 4 and all(.[]; .spec.forwardAuth.trustForwardHeader == false)' >/dev/null ||
   { echo "Every ForwardAuth middleware must explicitly set trustForwardHeader: false" >&2; exit 1; }
+kustomize build apps/monitoring | yq -o=json 'select(.kind == "Ingress")' |
+  jq -es 'all(.[]; all(.spec.rules[]; (.host | test("^(metrics|logs|traces)[.$-]") | not)))' >/dev/null ||
+  { echo "Telemetry must stay on private cluster services" >&2; exit 1; }
 echo '[forwardauth-test] PASS'

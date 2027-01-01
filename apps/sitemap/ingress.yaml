@@ -21,7 +21,7 @@ metadata:
     # browser lands on a dead wall with no way to reach the auth portal.
     # Reported 2026-09-27 as "cannot log in" - there was no login flow to
     # reach at all. Keep the plain variant only for machine endpoints
-    # (see apps/monitoring/ingress-ingest.yaml), never for a UI.
+    # (for example, protected metrics), never for a UI.
     traefik.ingress.kubernetes.io/router.middlewares: traefik-authelia-forwardauth-redirect@kubernetescrd
 spec:
   ingressClassName: traefik

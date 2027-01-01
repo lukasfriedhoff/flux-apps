@@ -49,6 +49,20 @@ spec:
   dnsNames:
     - dashboard${public_host_suffix}.${delegating_domain}
 ---
+# Restrict by the socket peer before starting SSO. Never use a request
+# header (including X-Forwarded-For) to decide whether traffic is private.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: dashboard-private
+  namespace: traefik
+spec:
+  ipAllowList:
+    sourceRange:
+      - ${traefik_dashboard_lan_cidr:=127.0.0.1/32}
+      - ${traefik_dashboard_remote_cidr:=127.0.0.1/32}
+      - ${traefik_dashboard_vpn_cidr:=127.0.0.1/32}
+---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -64,7 +78,8 @@ spec:
     - match: Host(`dashboard${public_host_suffix}.${delegating_domain}`)
       kind: Rule
       middlewares:
-        - name: authelia-forwardauth
+        - name: dashboard-private
+        - name: authelia-forwardauth-redirect
       services:
         - name: api@internal
           kind: TraefikService

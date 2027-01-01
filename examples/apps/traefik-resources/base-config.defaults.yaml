@@ -7,3 +7,7 @@ data:
   cloudflare_tunnel_hostname: "03ed4283-aa2e-4781-8236-fd69a38e130a.cfargotunnel.com"
   default_cluster_issuer: "letsencrypt-prod"
   delegating_domain: "h4xx.io"
+  # Closed until the cluster supplies private source networks.
+  traefik_dashboard_lan_cidr: "127.0.0.1/32"
+  traefik_dashboard_remote_cidr: "127.0.0.1/32"
+  traefik_dashboard_vpn_cidr: "127.0.0.1/32"
