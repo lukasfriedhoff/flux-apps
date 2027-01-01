@@ -10,6 +10,9 @@ metadata:
     metallb.io/loadBalancerIPs: ${traefik_lan_vip:=10.3.20.40}
 spec:
   type: LoadBalancer
+  # Preserve LAN/VPN source addresses. Cross-node SNAT otherwise makes
+  # private clients appear to be pods at the ingress network policy.
+  externalTrafficPolicy: Local
   allocateLoadBalancerNodePorts: false
   selector:
     app.kubernetes.io/instance: traefik-traefik
