@@ -48,10 +48,9 @@ spec:
             - name: state
               emptyDir: {}
           initContainers:
-            # Writes the list of volumes that currently have a backup or
-            # restore running. The reaper never touches those, which is what
-            # makes the short age threshold safe (the mc image has no
-            # python/jq/kubectl, hence the separate container).
+            # Skip volumes with an active backup, deletion or restore.
+            # The mc image has no python/jq/kubectl, hence the separate
+            # container.
             - name: busy-volumes
               image: ${longhorn_lock_reaper_api_image:=harbor.h4xx.io/proxy-docker/library/python:3-alpine}
               command:
@@ -60,18 +59,41 @@ spec:
                 - |
                   import json, ssl, urllib.request
                   base = "https://kubernetes.default.svc/apis/longhorn.io/v1beta2/namespaces/${longhorn_namespace}"
-                  tok = open("/var/run/secrets/kubernetes.io/serviceaccount/token").read()
+                  with open("/var/run/secrets/kubernetes.io/serviceaccount/token") as token_file:
+                      tok = token_file.read().strip()
                   ctx = ssl.create_default_context(
                       cafile="/var/run/secrets/kubernetes.io/serviceaccount/ca.crt")
                   def get(kind):
                       req = urllib.request.Request(f"{base}/{kind}",
                                                    headers={"Authorization": "Bearer " + tok})
-                      return json.load(urllib.request.urlopen(req, context=ctx, timeout=30))["items"]
-                  busy = {b["status"].get("volumeName") for b in get("backups")
-                          if b.get("status", {}).get("state") in ("InProgress", "Started", "Pending")}
-                  busy |= {v["metadata"]["name"] for v in get("volumes")
+                      with urllib.request.urlopen(req, context=ctx, timeout=30) as response:
+                          listing = json.load(response)
+                      if listing.get("metadata", {}).get("continue"):
+                          raise RuntimeError("Incomplete Longhorn inventory")
+                      return listing["items"]
+                  busy = set()
+                  for backup in get("backups"):
+                      meta = backup["metadata"]
+                      status = backup.get("status") or {}
+                      state = status.get("state")
+                      if not meta.get("deletionTimestamp"):
+                          if state in ("Completed", "Error"):
+                              continue
+                          # Historical inventory records can have neither
+                          # a state nor a snapshot request.
+                          if not state and not backup.get("spec", {}).get("snapshotName"):
+                              continue
+                      # Even at 95% progress, status.volumeName can be empty
+                      # until the backup finishes. If the label and status
+                      # disagree, keep both volumes out of cleanup.
+                      active = {(meta.get("labels") or {}).get("backup-volume"),
+                                status.get("volumeName")} - {None, ""}
+                      if not active:
+                          raise RuntimeError("Cannot identify active backup volume")
+                      busy.update(active)
+                  volumes = get("volumes")
+                  busy |= {v["metadata"]["name"] for v in volumes
                            if v.get("status", {}).get("restoreRequired")}
-                  busy.discard(None)
                   with open("/state/busy-volumes.txt", "w") as f:
                       f.write("\n".join(sorted(busy)))
                   print(f"[lock-reaper] {len(busy)} volume(s) busy, will be skipped")
@@ -83,7 +105,7 @@ spec:
                   # hourly job. Longhorn shards by the first four hex chars of
                   # sha512(volume name), split 2/2.
                   import hashlib
-                  names = sorted({v["metadata"]["name"] for v in get("volumes")})
+                  names = sorted({v["metadata"]["name"] for v in volumes})
                   with open("/state/volume-paths.txt", "w") as f:
                       for n in names:
                           h = hashlib.sha512(n.encode()).hexdigest()[:4]
