@@ -14,3 +14,9 @@ spec:
       port: ${attic_service_port}
       targetPort: http
       protocol: TCP
+    # In-cluster uploads (see atticd-internal in deployment.yaml). Clients
+    # that push from inside the cluster log in against this port.
+    - name: http-internal
+      port: ${attic_internal_service_port:=8081}
+      targetPort: http-internal
+      protocol: TCP

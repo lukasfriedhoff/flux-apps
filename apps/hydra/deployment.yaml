@@ -176,6 +176,10 @@ spec:
                 secretKeyRef:
                   name: ${hydra_attic_upload_secret_name}
                   key: ${hydra_attic_upload_token_key}
+            # Must be Attic's in-cluster upload port, not its public port: the
+            # client follows the api-endpoint the server advertises, and the
+            # public port advertises the public URL whatever was logged in
+            # with. See atticd-internal in apps/attic/deployment.yaml.
             - name: ATTIC_SERVER
               value: ${hydra_attic_server}
             - name: ATTIC_CACHE
