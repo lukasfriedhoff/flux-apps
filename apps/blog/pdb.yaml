@@ -1,0 +1,12 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: blog
+  namespace: ${blog_namespace:=blog}
+spec:
+  # maxUnavailable rather than minAvailable: it keeps one of two replicas up
+  # during a drain, but never blocks the drain when blog_replicas is 1.
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: blog

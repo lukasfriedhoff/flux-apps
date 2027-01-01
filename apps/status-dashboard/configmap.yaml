@@ -224,6 +224,12 @@ data:
         interval: 1m
         conditions:
           - "[STATUS] < 500"
+      - name: Blog
+        group: Platform
+        url: https://blog${public_host_suffix}.${delegating_domain}/
+        interval: 1m
+        conditions:
+          - "[STATUS] < 500"
 
       # --- Home: automation and household-facing bits.
       - name: Home Assistant

@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: blog
+  namespace: ${blog_namespace:=blog}
+spec:
+  # Only Traefik may reach the pods, and the pods may open no connections at
+  # all: a static file server has no upstreams.
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: blog
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress: []

@@ -1,0 +1,36 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: blog
+  namespace: ${blog_namespace:=blog}
+  annotations:
+    external-dns.kubernetes.io/target: ${cloudflare_tunnel_hostname}
+    # Required because this Ingress declares a tls block: without an issuer
+    # nothing creates blog-tls and the host cannot complete a TLS handshake.
+    cert-manager.io/cluster-issuer: ${default_cluster_issuer}
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    # Starts behind the Authelia login. To go public, set in the cluster
+    # overlay:
+    #   blog_ingress_middlewares: "blog-public@kubernetescrd"
+    # (the no-auth middleware in middleware-public.yaml, prefixed with the
+    # namespace). Do NOT use an empty string: Flux's := default applies to
+    # empty values as well as unset ones, so "" silently keeps the login.
+    traefik.ingress.kubernetes.io/router.middlewares: ${blog_ingress_middlewares:=traefik-authelia-forwardauth-redirect@kubernetescrd}
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: blog${public_host_suffix}.${delegating_domain}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: blog
+                port:
+                  name: http
+  tls:
+    - hosts:
+        - blog${public_host_suffix}.${delegating_domain}
+      secretName: blog-tls

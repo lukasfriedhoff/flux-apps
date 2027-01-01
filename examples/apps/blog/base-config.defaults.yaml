@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: base-config
+  namespace: flux-system
+data:
+  # Static blog served at blog.<domain>. The site is baked into the image, so
+  # publishing means setting a new blog_image_tag.
+  blog_suspend: "true"
+  blog_namespace: "blog"
+  blog_image_repository: "harbor.h4xx.io/library/homelab-blog"
+  # Pin a real tag per cluster.
+  blog_image_tag: "latest"
+  blog_replicas: "2"
+  # Behind the Authelia login by default. Public: "blog-public@kubernetescrd"
+  # (<blog_namespace>-public). An empty string does not work: it falls back to
+  # this default.
+  blog_ingress_middlewares: "traefik-authelia-forwardauth-redirect@kubernetescrd"

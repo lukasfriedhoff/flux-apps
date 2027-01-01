@@ -1,0 +1,11 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  # Traefik addresses this as <namespace>-public@kubernetescrd. It carries no
+  # authentication: it is the value to put in blog_ingress_middlewares when the
+  # blog goes public. See ingress.yaml for why an empty value does not work.
+  name: public
+  namespace: ${blog_namespace:=blog}
+spec:
+  headers:
+    contentTypeNosniff: true
