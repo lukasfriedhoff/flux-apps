@@ -1566,10 +1566,10 @@ spec:
                 1.1.20
               fetch_app \
                 cospend \
-                https://github.com/julien-nc/cospend-nc/releases/download/v4.6.1/cospend-4.6.1.tar.gz \
-                3e27836263fc30d3dc4fc488453afd5e6ebaf7c6e476fd13d1b6fd7a81d9c6ff \
+                https://github.com/julien-nc/cospend-nc/releases/download/v4.7.0/cospend-4.7.0.tar.gz \
+                d895ad72558555201f3dc2f95b521ff35fc3df9c5330a3c95a67d4dd36950830 \
                 cospend/appinfo/info.xml \
-                4.6.1
+                4.7.0
               fetch_app \
                 deck \
                 https://github.com/nextcloud-releases/deck/releases/download/v1.19.4/deck-v1.19.4.tar.gz \
