@@ -18,7 +18,7 @@ metadata:
     # (the no-auth middleware in middleware-public.yaml, prefixed with the
     # namespace). Do NOT use an empty string: Flux's := default applies to
     # empty values as well as unset ones, so "" silently keeps the login.
-    traefik.ingress.kubernetes.io/router.middlewares: ${blog_ingress_middlewares:=traefik-authelia-forwardauth-redirect@kubernetescrd}
+    traefik.ingress.kubernetes.io/router.middlewares: ${blog_ingress_middlewares:=blog-login@kubernetescrd}
 spec:
   ingressClassName: traefik
   rules:

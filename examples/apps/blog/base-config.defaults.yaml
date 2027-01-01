@@ -17,4 +17,4 @@ data:
   # Behind the Authelia login by default. Public: "blog-public@kubernetescrd"
   # (<blog_namespace>-public). An empty string does not work: it falls back to
   # this default.
-  blog_ingress_middlewares: "traefik-authelia-forwardauth-redirect@kubernetescrd"
+  blog_ingress_middlewares: "blog-login@kubernetescrd"
