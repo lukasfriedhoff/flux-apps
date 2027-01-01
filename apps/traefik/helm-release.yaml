@@ -80,6 +80,34 @@ spec:
     providers:
       kubernetesIngress:
         enabled: true
+    # JSON allowlist: enough to correlate auth failures and backend errors
+    # without recording credentials or URLs. Paths can contain share tokens,
+    # usernames and filenames, so omit RequestPath as well as query strings.
+    # ClientHost is the forwarded client chain, subject to entrypoint trust;
+    # it is diagnostic data, never an authentication or authorization input.
+    accessLog:
+      enabled: true
+      format: json
+      fields:
+        defaultMode: drop
+        names:
+          StartUTC: keep
+          entryPointName: keep
+          RouterName: keep
+          ServiceName: keep
+          ClientHost: keep
+          RequestMethod: keep
+          RequestScheme: keep
+          RequestProtocol: keep
+          DownstreamStatus: keep
+          OriginStatus: keep
+          Duration: keep
+          OriginDuration: keep
+          RetryAttempts: keep
+        headers:
+          defaultMode: drop
+        queryParameters:
+          defaultMode: drop
     metrics:
       prometheus:
         entryPoint: metrics

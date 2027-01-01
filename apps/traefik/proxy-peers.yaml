@@ -1,0 +1,38 @@
+# Traefik accepts PROXY protocol from the pod CIDR because the proxy pods
+# move between nodes. Permit only these two workloads inside that range.
+# Direct LAN connections stay outside the trusted CIDR. Keep the existing
+# public HTTP redirect, kubelet probes and metrics scraping independent.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: traefik-proxy-peers
+  namespace: traefik
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: traefik
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - {protocol: TCP, port: websecure}
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cloudflared
+          podSelector:
+            matchLabels:
+              app: cloudflared
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ${ddnss_ingress_namespace:=ddnss-ingress}
+          podSelector:
+            matchLabels:
+              app: ddnss-ingress
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - ${cluster_pod_cidr:=10.42.0.0/16}
+    - ports:
+        - {protocol: TCP, port: web}
+        - {protocol: TCP, port: metrics}
+        - {protocol: TCP, port: traefik}
