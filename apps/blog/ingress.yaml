@@ -10,7 +10,9 @@ metadata:
     cert-manager.io/cluster-issuer: ${default_cluster_issuer}
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    # Starts behind the Authelia login. To go public, set in the cluster
+    # Starts behind the Authelia login. That gates the website only: the image
+    # holds the same content and is readable by anyone who can pull it from the
+    # registry. To go public, set in the cluster
     # overlay:
     #   blog_ingress_middlewares: "blog-public@kubernetescrd"
     # (the no-auth middleware in middleware-public.yaml, prefixed with the
