@@ -5,7 +5,7 @@ metadata:
   # removes the old one). v4 hardcoded database "nextcloud", but the real DB is
   # the nextcloud_db_name value (nextcloud_merged since the docker->k8s merge),
   # so v4 failed on connect forever and held this kustomization unhealthy.
-  name: nextcloud-postgres-repair-acl-v5
+  name: nextcloud-postgres-repair-acl-v6
   namespace: nextcloud
 spec:
   backoffLimit: 6

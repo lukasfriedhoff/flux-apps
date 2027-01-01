@@ -57,20 +57,25 @@ const releaseAssetUrl = async (url, name) => {
 // fetch_app \ \n name \ \n url \ \n sha256 \ \n required \ \n desired_version
 const BLOCK = /(fetch_app\s*\\\s*\n\s*)(\S+)(\s*\\\s*\n\s*)(https:\/\/github\.com\/\S+)(\s*\\\s*\n\s*)([0-9a-f]{64})(\s*\\\s*\n\s*)(\S+)(\s*\\\s*\n\s*)(\S+)/g;
 
+// verify_app \ \n name \ \n url \ \n sha256 \ \n required   (verify-custom-apps.yaml;
+// no desired_version argument, so BLOCK never matches it)
+const VERIFY_BLOCK = /(verify_app\s*\\\s*\n\s*)(\S+)(\s*\\\s*\n\s*)(https:\/\/github\.com\/\S+)(\s*\\\s*\n\s*)([0-9a-f]{64})/g;
+
 let anyChange = false;
 for (const file of FILES) {
   if (!existsSync(file)) continue;
   let text = readFileSync(file, 'utf8');
-  const matches = [...text.matchAll(BLOCK)];
+  const matches = [...text.matchAll(BLOCK), ...text.matchAll(VERIFY_BLOCK)];
   for (const m of matches) {
     const [full, p1, name, p2, url, p3, , p4, required, p5, desired] = m;
+    const isVerify = desired === undefined;
     const pathVer = (url.match(/\/releases\/download\/v([0-9][0-9A-Za-z.\-]*)\//) || [])[1];
     if (!pathVer) continue;
     let fixedUrl = url.replace(
       /(\/releases\/download\/v[^/]+\/[A-Za-z0-9_.-]*?-v?)[0-9][0-9A-Za-z.\-]*(\.tar\.gz)/,
       `$1${pathVer}$2`,
     );
-    if (fixedUrl === url && desired === pathVer) continue; // already consistent
+    if (fixedUrl === url && (isVerify || desired === pathVer)) continue; // already consistent
     let newSha;
     try {
       newSha = await sha256(fixedUrl);
@@ -79,7 +84,7 @@ for (const file of FILES) {
       fixedUrl = await releaseAssetUrl(fixedUrl, name);
       newSha = await sha256(fixedUrl);
     }
-    text = text.replace(full, p1 + name + p2 + fixedUrl + p3 + newSha + p4 + required + p5 + pathVer);
+    text = text.replace(full, p1 + name + p2 + fixedUrl + p3 + newSha + (isVerify ? '' : p4 + required + p5 + pathVer));
     anyChange = true;
     console.log(`[renovate-fix] ${name} -> v${pathVer} sha256=${newSha}`);
   }
