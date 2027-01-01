@@ -97,10 +97,15 @@ No persistent browser profile, screenshots or saved session files are needed.
 
 ```bash
 python3 -B scripts/integration/browser.py --domain "$DOMAIN" --signed-out
+python3 -B scripts/integration/browser.py --domain "$DOMAIN" --signed-out --all-portals
 python3 -B scripts/integration/browser.py --domain "$DOMAIN"
 ```
 
-The first command stops at the portal login form. The interactive command
+The first command stops at the blog's sign-in form. The second opens a
+fresh Chromium context for each public portal in `routes.json`. It checks
+the login link, return URL, visible password field, signed-out session
+level and repeat challenge. Failures are reported per route.
+The interactive command
 requires MFA, a return to the exact blog URL, an authenticated blog response,
 the Nextcloud OIDC dashboard and manual Authelia logout. It checks that a
 new blog request is challenged. It does not claim that existing independent

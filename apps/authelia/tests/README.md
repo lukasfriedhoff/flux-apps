@@ -26,7 +26,10 @@ with the deployed Authelia version before rollout.
      - Nextcloud
      - Grafana
      - Matrix
-   - Matrix login API advertises the Authelia SSO provider (`oidc-authelia`).
+   - In legacy mode the Matrix login API advertises `oidc-authelia`. In
+     delegated mode the probe follows the Matrix Authentication Service
+     provider link, checks the issuer, client and callback for the selected
+     provider, then verifies that Authelia serves the login page.
    - Jellyseerr public settings (via port-forward) advertise an Authelia OIDC provider.
 2. With explicit credentials and `AUTHELIA_AUTHENTICATED_HOSTS=all`, authenticated checks:
    - First-factor login works for the configured user.
@@ -57,7 +60,8 @@ apps/authelia/tests/run-authelia-e2e.sh
 unset AUTHELIA_PASSWORD
 ```
 
-Run unauthenticated login-surface checks only:
+Run unauthenticated login-surface checks only with Python 3.10+ and the
+shell dependencies listed in the script. Leave login credentials unset.
 
 ```bash
 apps/authelia/tests/run-authelia-e2e.sh
@@ -66,6 +70,10 @@ apps/authelia/tests/run-authelia-e2e.sh
 Optional environment overrides:
 
 - `PUBLIC_HOST_SUFFIX` (default: `-testing`; e.g. `-staging`)
+- `MATRIX_AUTH_MODE` selects `delegated` by default for an empty host suffix
+  and `legacy` otherwise. This only selects the signed-out probe. The full
+  authenticated Matrix flow still targets legacy Synapse.
+- `MATRIX_OIDC_CLIENT_ID` defaults to `matrix-synapse`.
 - `DELEGATING_DOMAIN` (default: `h4xx.io`)
 - `STATUS_HOST` (default derived from suffix, e.g. `testing.h4xx.io`)
 - `AUTHELIA_BASE` (default: `https://auth-testing.h4xx.io`)

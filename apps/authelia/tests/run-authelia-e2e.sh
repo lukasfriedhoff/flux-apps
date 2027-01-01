@@ -28,6 +28,13 @@ if [ -z "${MATRIX_HOST:-}" ]; then
     MATRIX_HOST="matrix${PUBLIC_HOST_SUFFIX}.${DELEGATING_DOMAIN}"
   fi
 fi
+if [ -z "${PUBLIC_HOST_SUFFIX}" ]; then
+  MATRIX_AUTH_MODE="${MATRIX_AUTH_MODE:-delegated}"
+else
+  MATRIX_AUTH_MODE="${MATRIX_AUTH_MODE:-legacy}"
+fi
+MATRIX_OIDC_CLIENT_ID="${MATRIX_OIDC_CLIENT_ID:-matrix-synapse}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 need() {
   command -v "$1" >/dev/null 2>&1 || {
@@ -134,7 +141,7 @@ assert_auth_gate() {
 
   if [ -n "$location" ]; then
     location_host="$(host_from_url "$location")"
-    [ "$location_host" = "$AUTH_HOST" ] || fail "${name}: expected redirect to ${AUTH_HOST}, got ${location}"
+    [ "$location_host" = "$AUTH_HOST" ] || fail "${name}: expected redirect to ${AUTH_HOST}"
   fi
 
   log "${name}: auth gate status=${code}"
@@ -156,9 +163,9 @@ assert_redirect_to_auth() {
   [ -n "$location" ] || fail "${name}: missing Location header from ${url}"
 
   location_host="$(host_from_url "$location")"
-  [ "$location_host" = "$AUTH_HOST" ] || fail "${name}: expected redirect host ${AUTH_HOST}, got ${location}"
+  [ "$location_host" = "$AUTH_HOST" ] || fail "${name}: expected redirect host ${AUTH_HOST}"
   printf '%s' "$location" | rg -q "client_id=${expected_client_id}" || \
-    fail "${name}: redirect does not contain client_id=${expected_client_id}: ${location}"
+    fail "${name}: redirect does not contain client_id=${expected_client_id}"
 
   log "${name}: redirect to auth with ${expected_client_id}"
 }
@@ -184,10 +191,10 @@ complete_oidc_consent() {
   if ! printf '%s' "$final_url" | rg -q '/consent/openid/decision'; then
     if [ "$(host_from_url "$final_url")" != "$expected_host" ]; then
       if ! rg -q "https://${expected_host}/.*loginToken=" "${WORK_DIR}/${app_name}-oidc-start.html"; then
-        fail "${app_name}: unexpected host without consent page (${final_url})"
+        fail "${app_name}: unexpected host without consent page"
       fi
     fi
-    log "${app_name}: OIDC start reached ${final_url}"
+    log "${app_name}: OIDC start reached the expected application"
     return 0
   fi
 
@@ -226,10 +233,10 @@ complete_oidc_consent() {
   final_url="$(curl_follow "$redirect_url" "${WORK_DIR}/${app_name}-oidc-final.html")"
   if [ "$(host_from_url "$final_url")" != "$expected_host" ]; then
     if ! rg -q "https://${expected_host}/.*loginToken=" "${WORK_DIR}/${app_name}-oidc-final.html"; then
-      fail "${app_name}: final host mismatch (${final_url})"
+      fail "${app_name}: final host mismatch"
     fi
   fi
-  log "${app_name}: OIDC consent complete (${final_url})"
+  log "${app_name}: OIDC consent complete"
 }
 
 complete_oidc_consent_from_json_start() {
@@ -266,7 +273,7 @@ complete_oidc_consent_from_json_start() {
   rm -f "$headers_file"
 
   [ -n "$callback_url" ] || fail "${app_name}: authorization response did not include callback URI"
-  [ "$(host_from_url "$callback_url")" = "$expected_host" ] || fail "${app_name}: callback host mismatch (${callback_url})"
+  [ "$(host_from_url "$callback_url")" = "$expected_host" ] || fail "${app_name}: callback host mismatch"
 
   callback_body_file="${WORK_DIR}/${app_name}-oidc-callback.json"
   callback_code="$(jq -cn --arg callbackUrl "$callback_url" '{callbackUrl:$callbackUrl}' \
@@ -322,7 +329,7 @@ complete_immich_oidc_callback() {
   rm -f "$headers_file"
 
   [ -n "$callback_url" ] || fail "${app_name}: Immich OAuth authorization did not include callback URI"
-  [ "$(host_from_url "$callback_url")" = "$host" ] || fail "${app_name}: Immich OAuth callback host mismatch (${callback_url})"
+  [ "$(host_from_url "$callback_url")" = "$host" ] || fail "${app_name}: Immich OAuth callback host mismatch"
 
   callback_body_file="${WORK_DIR}/${app_name}-immich-oauth-callback.json"
   callback_code="$(jq -cn --arg url "$callback_url" '{url:$url}' \
@@ -372,7 +379,7 @@ assert_auth_gate_with_session() {
 
   if [ -n "$location" ]; then
     location_host="$(host_from_url "$location")"
-    [ "$location_host" = "$AUTH_HOST" ] || fail "${name}: expected redirect to ${AUTH_HOST}, got ${location}"
+    [ "$location_host" = "$AUTH_HOST" ] || fail "${name}: expected redirect to ${AUTH_HOST}"
   fi
 
   log "${name}: auth gate status=${code}"
@@ -471,17 +478,16 @@ done
 
 assert_redirect_to_auth nextcloud_oidc_entry "https://$(cluster_host nextcloud)/index.php/apps/oidc_login/oidc" "nextcloud"
 assert_redirect_to_auth grafana_oidc_entry "https://$(cluster_host grafana)/login/generic_oauth" "grafana"
-assert_redirect_to_auth matrix_oidc_entry \
-  "https://${MATRIX_HOST}/_matrix/client/v3/login/sso/redirect?redirectUrl=https%3A%2F%2F$(cluster_host chat)%2F" \
-  "matrix-synapse"
+# The delegated check ends at the signed-out Authelia portal. It does not
+# exercise authentication, consent, or the Matrix callback.
+need python3
+python3 "${SCRIPT_DIR}/../../../scripts/integration/matrix_sso.py" \
+  --mode "$MATRIX_AUTH_MODE" --client-id "$MATRIX_OIDC_CLIENT_ID" \
+  --matrix-host "$MATRIX_HOST" --mas-host "$(cluster_host matrix-auth)" \
+  --auth-host "$AUTH_HOST" --chat-host "$(cluster_host chat)" --timeout "$AUTHELIA_LOCAL_TIMEOUT"
 assert_redirect_to_auth jellyfin_oidc_entry \
   "https://$(cluster_host jellyfin)/sso/OID/start/authelia" \
   "jellyfin"
-
-matrix_login_json="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" "https://${MATRIX_HOST}/_matrix/client/v3/login")"
-printf '%s' "$matrix_login_json" | jq -e '.flows[] | select(.type=="m.login.sso") | .identity_providers[] | select(.id=="oidc-authelia")' >/dev/null || \
-  fail "matrix: missing oidc-authelia provider in login flows"
-log "matrix: login flows expose oidc-authelia provider"
 
 assert_public_http_200 status_dashboard "https://${STATUS_HOST}/"
 assert_public_http_200 element_web "https://$(cluster_host chat)/"
