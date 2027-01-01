@@ -36,8 +36,9 @@ python3 -B scripts/integration/run.py \
 Suites run concurrently. All selected suites finish even if another fails.
 A failure, unreadable inventory or missing dependency returns a nonzero exit.
 Use `--verbose` for individual passes. WAIT denotes a running job within its
-deadline or a new resource within its grace period. SKIP denotes suspended,
-scaled-down or explicitly excluded resources. Neither is counted as a pass.
+deadline, a new resource within its grace period or a backup approaching its
+freshness limit. SKIP denotes suspended, scaled-down or explicitly excluded
+resources. Neither is counted as a pass.
 
 | Suite | Coverage |
 |---|---|
@@ -67,6 +68,13 @@ and `backups.py --max-age-hours` directly. Both default to 36 hours. Jobs
 without their own active deadline default to one hour. Retained old failures
 do not overrule a newer successful run. A manual recovery job cannot certify
 the original CronJob. Inspect the next scheduled run independently.
+
+Longhorn checks report the UTC freshness deadline during the last third of
+the window, up to 12 hours in advance. The check fails once the backup is
+too old. This age limit has no effect on backup retention. Match the
+volume ID and PV phase before taking action. A released volume can share a
+claim name with its replacement. The lock reaper tests cover in-progress
+backups whose volume ID only appears in the backup label.
 
 For a suffixed environment use `--suffix=-testing` with selected suites
 and the actual `--expected-policy`. The internal DNS checks are for the

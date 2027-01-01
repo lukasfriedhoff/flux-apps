@@ -109,7 +109,58 @@ class BackupTests(unittest.TestCase):
         data["databases"][0]["status"]["lastSuccessfulBackup"] = OLD
         data["backups"][0]["status"]["lastBackupAt"] = OLD
         data["backups"].append(resource("orphan", {"volumeName": "deleted"}, lastBackupAt=RECENT))
-        self.assertEqual(len(self.failures(data)), 2)
+        failures = self.failures(data)
+        self.assertEqual(len(failures), 3)
+        self.assertTrue(any("volume=lab/live" in detail for detail in failures))
+
+    def test_current_and_released_volumes_with_same_claim_have_separate_backups(self):
+        data = storage()
+        data["volumes"][0]["status"]["kubernetesStatus"] = {
+            "namespace": "apps", "pvcName": "data", "pvStatus": "Bound",
+        }
+        released = resource("old-volume", {}, kubernetesStatus={
+            "namespace": "apps", "pvcName": "data", "pvStatus": "Released",
+        })
+        released["metadata"]["labels"] = {backups.GROUP: "enabled"}
+        data["volumes"].append(released)
+        expiring = (NOW - timedelta(hours=24)).isoformat()
+        data["backups"][0]["status"]["lastBackupAt"] = expiring
+        data["backups"].extend([
+            resource("older-copy", {"volumeName": "live"}, lastBackupAt=OLD),
+            resource("invalid-copy", {"volumeName": "live"}, lastBackupAt="invalid"),
+            resource("future-copy", {"volumeName": "live"}, lastBackupAt=(
+                NOW + timedelta(minutes=6)).isoformat()),
+        ])
+
+        for last_backup in (None, OLD):
+            with self.subTest(last_backup=last_backup):
+                rows = list(backups.check(data, NOW, WINDOW))
+                limit = (NOW + timedelta(hours=12)).isoformat()
+                self.assertIn(("WAIT", f"Longhorn backup freshness limit={limit} volume=lab/live "
+                               f"pvc=apps/data pvStatus=Bound lastBackupAt={expiring}"), rows)
+                self.assertIn(("FAIL", "Longhorn backup stale or missing volume=lab/old-volume "
+                               f"pvc=apps/data pvStatus=Released lastBackupAt={last_backup or 'unknown'}"), rows)
+                data["backups"].append(resource("old-volume-copy", {"volumeName": "old-volume"},
+                                                lastBackupAt=OLD))
+
+        data["volumes"].remove(released)
+        rows = list(backups.check(data, NOW, WINDOW))
+        self.assertFalse(any(state == "FAIL" for state, _ in rows))
+        self.assertEqual(rows[-1][0], "WAIT")
+
+    def test_short_freshness_window_does_not_warn_immediately(self):
+        data = storage()
+        self.assertEqual(list(backups.check(data, NOW, timedelta(hours=6)))[-1][0], "PASS")
+
+    def test_volume_diagnostics_sanitize_claim_fields(self):
+        data = storage()
+        data["backups"] = []
+        data["volumes"][0]["status"]["kubernetesStatus"] = {
+            "namespace": "apps\nPASS", "pvcName": "https://example.org", "pvStatus": "sensitive value",
+        }
+        self.assertIn(("FAIL", "Longhorn backup stale or missing volume=lab/live "
+                       "pvc=unknown/unknown pvStatus=unknown lastBackupAt=unknown"),
+                      list(backups.check(data, NOW, WINDOW)))
 
     def test_fresh_results_do_not_mask_stalled_deletions(self):
         data = storage()
@@ -118,6 +169,15 @@ class BackupTests(unittest.TestCase):
         data["operations"].append(op)
         self.assertEqual(len(self.failures(data)), 1)
         op["metadata"]["deletionTimestamp"] = RECENT
+        self.assertFalse(self.failures(data))
+        op["metadata"]["deletionTimestamp"] = OLD
+        op["status"]["state"] = "Completed"
+        self.assertIn("Deleting", self.failures(data)[0])
+        del op["metadata"]["deletionTimestamp"]
+        op["metadata"]["labels"].clear()
+        op["status"].update(state="Started", volumeName="live")
+        self.assertIn("volume=lab/live", self.failures(data)[0])
+        op["metadata"]["namespace"] = "other"
         self.assertFalse(self.failures(data))
 
     def test_missing_schedules_and_nonselecting_group(self):
@@ -131,6 +191,7 @@ class BackupTests(unittest.TestCase):
         data["backups"] = []
         data["volumes"][0]["metadata"]["creationTimestamp"] = RECENT
         self.assertFalse(self.failures(data))
+        self.assertEqual(list(backups.check(data, NOW, WINDOW))[-1][0], "WAIT")
         data["volumes"][0]["metadata"]["labels"][backups.GROUP] = "disabled"
         self.assertTrue(self.failures(data))
 

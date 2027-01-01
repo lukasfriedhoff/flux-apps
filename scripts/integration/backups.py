@@ -3,7 +3,9 @@
 import argparse
 from datetime import datetime, timedelta, timezone
 
-from workloads import InventoryError, list_resources, missing_resources, positive_integer, timestamp
+from workloads import (
+    NAME, InventoryError, list_resources, missing_resources, positive_integer, timestamp,
+)
 
 GROUP = "recurring-job-group.longhorn.io/default"
 RESOURCES = {
@@ -20,6 +22,21 @@ RESOURCES = {
 
 def name(obj):
     return obj["metadata"]["namespace"] + "/" + obj["metadata"]["name"]
+
+
+def volume_detail(volume, last_backup):
+    def safe_name(value):
+        return value if isinstance(value, str) and NAME.fullmatch(value) else "unknown"
+
+    meta = volume["metadata"]
+    claim = volume.get("status", {}).get("kubernetesStatus") or {}
+    phase = claim.get("pvStatus")
+    if phase not in ("Bound", "Released", "Available", "Failed", "Pending"):
+        phase = "unknown"
+    saved = last_backup.astimezone(timezone.utc).isoformat() if last_backup else "unknown"
+    return (f"volume={safe_name(meta['namespace'])}/{safe_name(meta['name'])} "
+            f"pvc={safe_name(claim.get('namespace'))}/{safe_name(claim.get('pvcName'))} "
+            f"pvStatus={phase} lastBackupAt={saved}")
 
 
 def check(data, now, window):
@@ -76,9 +93,23 @@ def check(data, now, window):
 
     # A Longhorn job can exit successfully with zero selected volumes.
     # Join to current volumes, since backup records can outlive deleted PVCs.
-    saved = {(b["metadata"]["namespace"], b["spec"]["volumeName"])
-             for b in data["backups"] if fresh(b.get("status", {}), "lastBackupAt")}
-    enabled = excluded = young = stale = unknown = 0
+    saved = {}
+    latest_allowed = now + timedelta(minutes=5)
+    for backup in data["backups"]:
+        value = backup.get("status", {}).get("lastBackupAt")
+        if not isinstance(value, str):
+            continue
+        try:
+            completed = timestamp(value)
+        except ValueError:
+            continue
+        if completed > latest_allowed:
+            continue
+        key = (backup["metadata"]["namespace"], backup["spec"]["volumeName"])
+        saved[key] = max(completed, saved.get(key, completed))
+
+    warning_period = min(timedelta(hours=12), window / 3)
+    enabled = excluded = young = stale = unknown = expiring = 0
     for volume in data["volumes"]:
         meta = volume["metadata"]
         policy = meta.get("labels", {}).get(GROUP)
@@ -88,34 +119,50 @@ def check(data, now, window):
             unknown += 1
         else:
             enabled += 1
-            if (meta["namespace"], meta["name"]) not in saved:
+            completed = saved.get((meta["namespace"], meta["name"]))
+            if completed is None or completed < now - window:
                 if recent(meta["creationTimestamp"]):
                     young += 1
                 else:
                     stale += 1
+                    yield "FAIL", f"Longhorn backup stale or missing {volume_detail(volume, completed)}"
+            elif completed + window <= now + warning_period:
+                expiring += 1
+                deadline = (completed + window).astimezone(timezone.utc).isoformat()
+                yield "WAIT", f"Longhorn backup freshness limit={deadline} {volume_detail(volume, completed)}"
     if excluded:
         yield "SKIP", f"{excluded} volumes explicitly excluded from backups"
     if young:
         yield "WAIT", f"{young} new volumes within first backup window"
     # A recent recovery snapshot can mask a permanently blocked daily job.
     # Check pending operations separately, scoped to current protected volumes.
-    selected = {v["metadata"]["name"] for v in data["volumes"]
+    selected = {(v["metadata"]["namespace"], v["metadata"]["name"]): v for v in data["volumes"]
                 if v["metadata"].get("labels", {}).get(GROUP) == "enabled"}
     stalled = {}
     for operation in data["operations"]:
         meta = operation["metadata"]
-        volume = meta.get("labels", {}).get("backup-volume")
-        phase = operation.get("status", {}).get("state")
-        if volume not in selected or phase not in ("Deleting", "Pending", "InProgress"):
+        status = operation.get("status") or {}
+        volume = meta.get("labels", {}).get("backup-volume") or status.get("volumeName")
+        key = (meta["namespace"], volume)
+        phase = "Deleting" if meta.get("deletionTimestamp") else status.get("state")
+        if not phase and operation.get("spec", {}).get("snapshotName"):
+            phase = "Pending"
+        if key not in selected or phase not in ("Deleting", "Pending", "Started", "InProgress"):
             continue
         since = meta.get("deletionTimestamp") or meta["creationTimestamp"]
         if now - timestamp(since) > window:
-            stalled.setdefault(volume, []).append(phase)
-    if stalled:
-        yield "FAIL", (f"Longhorn operations older than {window} on {len(stalled)} volumes "
-                       f"({sum(map(len, stalled.values()))} operations)")
-    state = "FAIL" if stale or unknown or not enabled else "PASS"
-    yield state, f"Longhorn volumes enabled={enabled} fresh={enabled-young-stale} stale={stale} unknown={unknown}"
+            stalled.setdefault(key, []).append(phase)
+    for key, phases in sorted(stalled.items()):
+        yield "FAIL", (f"{len(phases)} Longhorn operations older than {window} "
+                       f"({','.join(sorted(set(phases)))}) {volume_detail(selected[key], saved.get(key))}")
+    if stale or unknown or not enabled:
+        state = "FAIL"
+    elif young or expiring:
+        state = "WAIT"
+    else:
+        state = "PASS"
+    yield state, (f"Longhorn volumes enabled={enabled} fresh={enabled-young-stale} "
+                  f"stale={stale} unknown={unknown} expiring={expiring}")
 
 
 def main():
