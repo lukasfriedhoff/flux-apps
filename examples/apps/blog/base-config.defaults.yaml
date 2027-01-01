@@ -8,7 +8,9 @@ data:
   # publishing means setting a new blog_image_tag.
   blog_suspend: "true"
   blog_namespace: "blog"
-  blog_image_repository: "harbor.h4xx.io/library/homelab-blog"
+  blog_image_repository: "harbor.h4xx.io/blog/homelab-blog"
+  # dockerconfigjson Secret in blog_namespace for the private image.
+  blog_image_pull_secret: "blog-harbor-pull"
   # Pin a real tag per cluster.
   blog_image_tag: "latest"
   blog_replicas: "2"

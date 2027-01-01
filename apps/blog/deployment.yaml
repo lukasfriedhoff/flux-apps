@@ -17,6 +17,10 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      # The Harbor project is private, so the login in front of the website
+      # cannot be bypassed by pulling the image.
+      imagePullSecrets:
+        - name: ${blog_image_pull_secret:=blog-harbor-pull}
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -36,7 +40,7 @@ spec:
       containers:
         - name: blog
           # The static site is baked into the image; a new post is a new tag.
-          image: ${blog_image_repository:=harbor.h4xx.io/library/homelab-blog}:${blog_image_tag:=latest}
+          image: ${blog_image_repository:=harbor.h4xx.io/blog/homelab-blog}:${blog_image_tag:=latest}
           ports:
             - name: http
               containerPort: 8080
