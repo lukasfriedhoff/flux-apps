@@ -1,0 +1,19 @@
+# Split DNS for pods. The standard :443 listener is reserved for proxy
+# workloads, nodes and external clients. Keep the usual HTTP redirect.
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik-internal
+  namespace: traefik
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: traefik-traefik
+    app.kubernetes.io/name: traefik
+  ports:
+    - name: web
+      port: 80
+      targetPort: web
+    - name: podhttps
+      port: 443
+      targetPort: podhttps

@@ -32,6 +32,11 @@ spec:
             cidr: 0.0.0.0/0
             except:
               - ${cluster_pod_cidr:=10.42.0.0/16}
+    # Ordinary pods can use only the HTTPS listener without PROXY trust.
+    - ports:
+        - {protocol: TCP, port: podhttps}
+      from:
+        - namespaceSelector: {}
     - ports:
         - {protocol: TCP, port: web}
         - {protocol: TCP, port: metrics}

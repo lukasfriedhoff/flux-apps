@@ -40,6 +40,7 @@ metadata:
 spec:
   entryPoints:
     - websecure
+    - podhttps
   routes:
     - kind: Rule
       match: Host(`git${public_host_suffix}.${delegating_domain}`) && PathPrefix(`/metrics`)

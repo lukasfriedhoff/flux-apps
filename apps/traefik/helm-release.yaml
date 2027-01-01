@@ -38,6 +38,7 @@ spec:
       # Disable read timeout on the HTTPS entrypoint so large uploads (Attic NARs,
       # Nextcloud files) are not cut off by Traefik's default 60s limit.
       - "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=0"
+      - "--entrypoints.podhttps.transport.respondingTimeouts.readTimeout=0"
     deployment:
       replicas: ${traefik_replicas:=2}
       podAnnotations:
@@ -45,6 +46,19 @@ spec:
         prometheus.io/port: "9100"
         prometheus.io/path: "/metrics"
     ports:
+      # CoreDNS directs ordinary in-cluster HTTPS clients to a dedicated
+      # ClusterIP. Never accept PROXY protocol or forwarded headers here.
+      podhttps:
+        port: 9443
+        protocol: TCP
+        expose:
+          default: false
+        forwardedHeaders:
+          insecure: false
+          trustedIPs: []
+        http:
+          tls:
+            enabled: true
       websecure:
         # Always reconstruct HTTP forwarding metadata from the connection.
         # Both ingress proxies convey the client address with PROXY v2.

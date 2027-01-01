@@ -190,7 +190,7 @@ spec:
       annotations:
         cert-manager.io/cluster-issuer: ${default_cluster_issuer}
         external-dns.kubernetes.io/target: ${cloudflare_tunnel_hostname}
-        traefik.ingress.kubernetes.io/router.entrypoints: websecure
+        traefik.ingress.kubernetes.io/router.entrypoints: websecure,podhttps
         traefik.ingress.kubernetes.io/router.tls: "true"
       tls:
         - secretName: nextcloud-tls
