@@ -46,17 +46,13 @@ spec:
         prometheus.io/path: "/metrics"
     ports:
       websecure:
-        # Trust X-Forwarded-For from in-cluster proxies (cloudflared, the
-        # ddnss haproxy) so Nextcloud & friends see real client IPs instead
-        # of one shared pod IP. Without this, one client failing logins
-        # bruteforce-throttles EVERY tunnel user (429s).
+        # Always reconstruct HTTP forwarding metadata from the connection.
+        # Both ingress proxies convey the client address with PROXY v2.
+        # The matching NetworkPolicy restricts the dynamic pod IP range to
+        # the two proxy workloads. LAN clients need no PROXY preamble.
         forwardedHeaders:
-          trustedIPs:
-            - ${cluster_pod_cidr:=10.42.0.0/16}
-        # PROXY protocol from the ddnss path: ionos1's haproxy prepends the
-        # real client address, the ddnss-ingress pod passes it through in
-        # TCP mode. Traefik maps trusted IPs to proxyproto.USE - the header
-        # is OPTIONAL, so cloudflared/LAN connections without it still work.
+          insecure: false
+          trustedIPs: []
         proxyProtocol:
           trustedIPs:
             - ${cluster_pod_cidr:=10.42.0.0/16}
@@ -83,8 +79,7 @@ spec:
     # JSON allowlist: enough to correlate auth failures and backend errors
     # without recording credentials or URLs. Paths can contain share tokens,
     # usernames and filenames, so omit RequestPath as well as query strings.
-    # ClientHost is the forwarded client chain, subject to entrypoint trust;
-    # it is diagnostic data, never an authentication or authorization input.
+    # ClientHost is diagnostic data only. Authorization uses Authelia.
     accessLog:
       enabled: true
       format: json

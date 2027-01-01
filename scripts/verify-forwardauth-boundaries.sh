@@ -29,4 +29,21 @@ yq -o=json 'select(.kind == "Middleware" and .spec.forwardAuth != null)' "${file
 kustomize build apps/monitoring | yq -o=json 'select(.kind == "Ingress")' |
   jq -es 'all(.[]; all(.spec.rules[]; (.host | test("^(metrics|logs|traces)[.$-]") | not)))' >/dev/null ||
   { echo "Telemetry must stay on private cluster services" >&2; exit 1; }
+
+# Do not let a chart upgrade or a new proxy quietly restore HTTP header
+# trust. Dynamic pod addresses are constrained separately at the network layer.
+kustomize build apps/traefik | yq -o=json '.' | jq -es '
+  any(.[]; .kind=="HelmRelease" and .metadata.name=="traefik" and
+    (.spec.values | (.ports.websecure.forwardedHeaders | .insecure==false and .trustedIPs==[]) and
+      (.accessLog | .enabled==true and .fields.defaultMode=="drop" and
+        .fields.headers.defaultMode=="drop" and .fields.queryParameters.defaultMode=="drop" and
+        (.fields.names | has("RequestPath") or has("ClientUsername") | not)))) and
+  any(.[]; .kind=="NetworkPolicy" and .metadata.name=="traefik-proxy-peers" and
+    .spec.podSelector.matchLabels["app.kubernetes.io/name"]=="traefik" and
+    ([.spec.ingress[] | select(any(.ports[]; .port=="websecure")) | .from[]] |
+      length==3 and
+      any(.[]; .ipBlock.except[0]=="${cluster_pod_cidr:=10.42.0.0/16}") and
+      any(.[]; .namespaceSelector.matchLabels["kubernetes.io/metadata.name"]=="cloudflared" and .podSelector.matchLabels.app=="cloudflared") and
+      any(.[]; .namespaceSelector.matchLabels["kubernetes.io/metadata.name"]=="${ddnss_ingress_namespace:=ddnss-ingress}" and .podSelector.matchLabels.app=="ddnss-ingress")))
+' >/dev/null || { echo "Unsafe entrypoint trust, access logging or proxy peers" >&2; exit 1; }
 echo '[forwardauth-test] PASS'
