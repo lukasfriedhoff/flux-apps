@@ -58,7 +58,11 @@ spec:
                     echo "repository check failed (rc=$rc): $err" >&2
                     exit "$rc"
                   fi
-                  restic backup /data --tag scheduled
+                  # Each Job has a new hostname. Give scheduled saves a
+                  # stable restic host so parent selection and retention
+                  # work across runs. Keep earlier pod-named copies and
+                  # manual snapshots outside this policy.
+                  restic backup /data --tag scheduled --host icarus-saves
                   # A run killed mid-prune (activeDeadlineSeconds) leaves its
                   # exclusive lock behind, and every later forget then fails
                   # "repository is already locked" (2026-12-13 -> 12-22).
@@ -66,7 +70,7 @@ spec:
                   # refresh); a live Backrest/OliveTin lock is refreshed every
                   # 5 min and stays untouched.
                   restic unlock
-                  restic forget --keep-hourly ${icarus_backup_keep_hourly:=24} --keep-daily ${icarus_backup_keep_daily:=14} --keep-weekly ${icarus_backup_keep_weekly:=8} --prune
+                  restic forget --keep-hourly ${icarus_backup_keep_hourly:=24} --keep-daily ${icarus_backup_keep_daily:=14} --keep-weekly ${icarus_backup_keep_weekly:=8} --host icarus-saves --tag scheduled --path /data --prune
               envFrom:
                 - secretRef:
                     name: ${icarus_backup_secret_name:=icarus-backup-credentials}

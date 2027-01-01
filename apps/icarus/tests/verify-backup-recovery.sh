@@ -6,7 +6,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 export work
 kustomize build . | yq -N -er 'select(.kind == "CronJob" and .metadata.name == "icarus-backup") |
-  .spec.jobTemplate.spec.template.spec.containers[0].command[-1]' | flux envsubst > "$work/job"
+  .spec.jobTemplate.spec.template.spec.containers[0].command[-1]' | env -i PATH="$PATH" flux envsubst > "$work/job"
 cat > "$work/restic" <<'STUB'
 #!/bin/sh
 set -eu
@@ -26,9 +26,11 @@ case "$1" in
     test "$scenario" != unlock_failed || exit 1
     touch "$work/recovered" ;;
   backup)
-    test "$*" = "backup /data --tag scheduled"
+    test "$*" = "backup /data --tag scheduled --host icarus-saves"
     test "$scenario" != unreadable || exit 3 ;;
-  init|forget) ;;
+  forget)
+    test "$*" = "forget --keep-hourly 24 --keep-daily 14 --keep-weekly 8 --host icarus-saves --tag scheduled --path /data --prune" ;;
+  init) ;;
   *) exit 99 ;;
 esac
 STUB

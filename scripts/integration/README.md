@@ -13,6 +13,13 @@ python3 -B -m unittest discover -s scripts/integration
 ./scripts/verify-static.sh
 ```
 
+With restic 0.20.0 installed, run
+`python3 -B apps/icarus/tests/verify-restic-retention.py` to exercise real
+backup, retention and recovery in a temporary local repository. Each run
+uses synthetic saves and its own temporary credentials. The scheduled job
+uses the stable restic host `icarus-saves` for new snapshots. Its retention
+filters leave historical pod-named copies and untagged manual saves alone.
+
 The first command runs fixtures, including failure paths. The full suite also
 renders the app catalog, checks monitoring and ingress coverage, validates
 policy ordering and executes the rendered Icarus and Longhorn backup scripts
