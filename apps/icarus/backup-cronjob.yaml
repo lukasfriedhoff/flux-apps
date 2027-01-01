@@ -41,7 +41,17 @@ spec:
                   # else aborts WITH the real error: a transient S3 outage must
                   # never fall through to `restic init`, which fatals on an
                   # existing repo and masks the cause (bit us 2026-09-22).
-                  set +e; err=$(restic cat config 2>&1 >/dev/null); rc=$?; set -e
+                  rc=0
+                  err=$(restic cat config 2>&1 >/dev/null) || rc=$?
+                  if [ "$rc" -eq 11 ]; then
+                    # An interrupted prune can leave an exclusive lock that
+                    # blocks even the preflight. Remove stale locks only,
+                    # retry once and stop if a live writer still owns it.
+                    restic unlock
+                    restic cat config >/dev/null
+                    rc=0
+                    err=''
+                  fi
                   if [ "$rc" -eq 10 ] || echo "$err" | grep -qi "bucket does not exist"; then
                     restic init
                   elif [ "$rc" -ne 0 ]; then
