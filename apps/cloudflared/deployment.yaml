@@ -40,6 +40,12 @@ spec:
             - --config
             - /etc/cloudflared/config.yaml
             - run
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 20241
+            periodSeconds: 5
+            failureThreshold: 3
           volumeMounts:
             - name: cloudflared-config
               mountPath: /etc/cloudflared/config.yaml
@@ -59,7 +65,31 @@ spec:
             capabilities:
               drop:
                 - ALL
+        # No tunnel credentials are mounted in the local origin proxy.
+        - name: origin-proxy
+          image: haproxy:3.5-alpine
+          volumeMounts:
+            - name: origin-proxy
+              mountPath: /usr/local/etc/haproxy
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              memory: 192Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 99
+            runAsGroup: 99
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
       volumes:
+        - name: origin-proxy
+          configMap:
+            name: cloudflared-origin-proxy
         - name: cloudflared-config
           configMap:
             name: cloudflared-config

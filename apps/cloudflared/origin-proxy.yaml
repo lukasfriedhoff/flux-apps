@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudflared-origin-proxy
+  namespace: cloudflared
+data:
+  haproxy.cfg: |
+    global
+      maxconn 2048
+
+    defaults
+      mode http
+      timeout connect 5s
+      timeout client 1h
+      timeout server 1h
+      timeout tunnel 24h
+
+    # Only the connector in this pod can reach the listener. Cloudflare
+    # supplies CF-Connecting-IP. Do not copy the visitor's forwarding chain.
+    frontend tunnel
+      bind 127.0.0.1:7080
+      http-request deny deny_status 400 unless { req.hdr_cnt(CF-Connecting-IP) eq 1 } { req.hdr_ip(CF-Connecting-IP) -m found }
+      http-request set-src req.hdr_ip(CF-Connecting-IP)
+      http-request del-header Forwarded
+      http-request del-header X-Forwarded- -m beg
+      http-request del-header X-Real-IP
+      http-request del-header X-Original-URL
+      default_backend traefik
+
+    # PROXY metadata belongs to the TCP connection. Do not share an origin
+    # connection between requests from different visitors. Preserve Host
+    # for routing and verify the same TLS name used by the original tunnel.
+    backend traefik
+      option http-server-close
+      http-reuse never
+      server origin traefik.traefik.svc.cluster.local:443 send-proxy-v2 ssl verify required ca-file /etc/ssl/certs/ca-certificates.crt verifyhost traefik.${delegating_domain} sni str(traefik.${delegating_domain})
