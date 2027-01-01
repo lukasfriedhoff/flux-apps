@@ -12,6 +12,11 @@ on:
   schedule:
     - cron: "23 5 * * *"
   workflow_dispatch:
+    inputs:
+      ignore_schedule:
+        description: "Ignore per-repo schedules (nix only opens PRs on Mondays)"
+        type: boolean
+        default: false
 jobs:
   renovate:
     runs-on: ubuntu-latest
@@ -30,7 +35,7 @@ jobs:
         env:
           # flux-app-media has no workflow of its own (it is a private split-out
           # of the media stack); it is covered from here, like flux-cluster.
-          RENOVATE_REPOSITORIES: "lukasf/flux-apps,lukasf/flux-cluster,lukasf/flux-app-media,lukasf/mautrix-images"
+          RENOVATE_REPOSITORIES: "lukasf/flux-apps,lukasf/flux-cluster,lukasf/flux-app-media,lukasf/mautrix-images,lukasf/nix"
           RENOVATE_PLATFORM: forgejo
           RENOVATE_ENDPOINT: https://git.h4xx.io/api/v1
           RENOVATE_GIT_AUTHOR: "Renovate Bot <renovate@h4xx.io>"
@@ -43,4 +48,11 @@ jobs:
           # Allow the postUpgradeTask that reconciles the Nextcloud app pins
           # (filename + desired_version + recomputed sha256). Self-hosted Renovate
           # blocks post-upgrade commands unless they match this allow-list.
-          RENOVATE_ALLOWED_COMMANDS: '["^node scripts/renovate/fix-nextcloud-app-pins\\.mjs$"]'
+          # The nix entry lets lukasf/nix refresh named flake inputs, nothing else.
+          RENOVATE_ALLOWED_COMMANDS: >-
+            ["^node scripts/renovate/fix-nextcloud-app-pins\\.mjs$",
+            "^nix --extra-experimental-features 'nix-command flakes' flake update( [a-z0-9-]+)+$"]
+          # Authenticated GitHub API for `nix flake update`; runner IPs share
+          # the anonymous rate limit.
+          RENOVATE_CUSTOM_ENV_VARIABLES: '{"NIX_CONFIG": "extra-access-tokens = github.com=${{ secrets.RENOVATE_TOKEN }}"}'
+          RENOVATE_FORCE: ${{ inputs.ignore_schedule && '{"schedule":["at any time"]}' || '{}' }}
