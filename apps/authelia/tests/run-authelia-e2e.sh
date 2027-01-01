@@ -12,7 +12,8 @@ if [ -z "${STATUS_HOST:-}" ]; then
 fi
 
 AUTHELIA_BASE="${AUTHELIA_BASE:-https://auth${PUBLIC_HOST_SUFFIX}.${DELEGATING_DOMAIN}}"
-AUTHELIA_USER="${AUTHELIA_USER:-testuser}"
+AUTHELIA_USER="${AUTHELIA_USER:-}"
+AUTHELIA_AUTHENTICATED_HOSTS="${AUTHELIA_AUTHENTICATED_HOSTS:-}"
 AUTHELIA_PASSWORD="${AUTHELIA_PASSWORD:-}"
 AUTHELIA_TARGET_URL="${AUTHELIA_TARGET_URL:-https://${STATUS_HOST}/}"
 AUTHELIA_LOCAL_TIMEOUT="${AUTHELIA_LOCAL_TIMEOUT:-30}"
@@ -82,7 +83,7 @@ curl_follow() {
   local url="$1"
   local body_file="$2"
   local final_url
-  final_url="$(curl -ksS -L --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  final_url="$(curl -sS -L --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" -o "$body_file" -w '%{url_effective}' "$url")"
   printf '%s' "$final_url"
 }
@@ -91,23 +92,22 @@ authelia_login() {
   local login_payload login_code
   login_payload="$(jq -cn \
     --arg username "$AUTHELIA_USER" \
-    --arg password "$AUTHELIA_PASSWORD" \
     --arg target "$AUTHELIA_TARGET_URL" \
-    '{username:$username,password:$password,keepMeLoggedIn:false,targetURL:$target}')"
+    '{username:$username,password:env.AUTHELIA_PASSWORD,keepMeLoggedIn:false,targetURL:$target}')"
 
-  login_code="$(curl -ksS \
+  login_code="$(printf %s "$login_payload" | curl -sS \
     --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -H 'Content-Type: application/json' \
     -X POST "${AUTHELIA_BASE}/api/firstfactor" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     -o "${WORK_DIR}/firstfactor.json" \
     -w '%{http_code}' \
-    --data "$login_payload")"
+    --data-binary @-)"
 
   [ "$login_code" = "200" ] || fail "firstfactor failed with HTTP ${login_code}"
   jq -e '.status == "OK"' "${WORK_DIR}/firstfactor.json" >/dev/null || fail "firstfactor returned non-OK status"
 
-  curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     "${AUTHELIA_BASE}/api/state" > "${WORK_DIR}/state.json"
 
@@ -122,7 +122,7 @@ assert_auth_gate() {
   local headers_file code location location_host
 
   headers_file="$(mktemp)"
-  code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -o /dev/null -D "$headers_file" -w '%{http_code}' "$url")"
   location="$(location_from_headers "$headers_file")"
   rm -f "$headers_file"
@@ -147,7 +147,7 @@ assert_redirect_to_auth() {
   local headers_file code location location_host
 
   headers_file="$(mktemp)"
-  code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -o /dev/null -D "$headers_file" -w '%{http_code}' "$url")"
   location="$(location_from_headers "$headers_file")"
   rm -f "$headers_file"
@@ -168,7 +168,7 @@ assert_public_http_200() {
   local url="$2"
   local code
 
-  code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -o "${WORK_DIR}/${name}.html" -w '%{http_code}' "$url")"
   [ "$code" = "200" ] || fail "${name}: expected HTTP 200 from ${url}, got ${code}"
   log "${name}: HTTP 200"
@@ -194,7 +194,7 @@ complete_oidc_consent() {
   flow_id="$(query_param "$final_url" "flow_id")"
   [ -n "$flow_id" ] || fail "${app_name}: missing flow_id in consent URL"
 
-  consent_json="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  consent_json="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     "${AUTHELIA_BASE}/api/oidc/consent?flow=openid_connect&flow_id=${flow_id}")"
 
@@ -214,7 +214,7 @@ complete_oidc_consent() {
       + (if $subflow != "" then {subflow:$subflow} else {} end)
       + (if $user_code != "" then {user_code:$user_code} else {} end)')"
 
-  post_json="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  post_json="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -H 'Content-Type: application/json' \
     -X POST "${AUTHELIA_BASE}/api/oidc/consent" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
@@ -239,7 +239,7 @@ complete_oidc_consent_from_json_start() {
   local provider_slug="${4:-authelia}"
   local start_json redirect_url headers_file auth_body_file auth_code callback_url callback_code callback_body_file
 
-  start_json="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  start_json="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     "$start_url")"
 
@@ -248,7 +248,7 @@ complete_oidc_consent_from_json_start() {
 
   headers_file="$(mktemp)"
   auth_body_file="${WORK_DIR}/${app_name}-oidc-auth.html"
-  auth_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  auth_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     -D "$headers_file" -o "$auth_body_file" -w '%{http_code}' \
     "$redirect_url")"
@@ -270,7 +270,7 @@ complete_oidc_consent_from_json_start() {
 
   callback_body_file="${WORK_DIR}/${app_name}-oidc-callback.json"
   callback_code="$(jq -cn --arg callbackUrl "$callback_url" '{callbackUrl:$callbackUrl}' \
-    | curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+    | curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
       -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
       -H 'Content-Type: application/json' \
       -o "$callback_body_file" -w '%{http_code}' \
@@ -292,7 +292,7 @@ complete_immich_oidc_callback() {
   redirect_uri="https://${host}/auth/login"
   start_payload="$(jq -cn --arg redirectUri "$redirect_uri" '{redirectUri:$redirectUri}')"
   start_body_file="${WORK_DIR}/${app_name}-immich-oauth-start.json"
-  start_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  start_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     -H 'Content-Type: application/json' \
     -o "$start_body_file" -w '%{http_code}' \
@@ -305,7 +305,7 @@ complete_immich_oidc_callback() {
 
   headers_file="$(mktemp)"
   auth_body_file="${WORK_DIR}/${app_name}-immich-oauth-auth.html"
-  auth_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  auth_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     -D "$headers_file" -o "$auth_body_file" -w '%{http_code}' \
     "$authorize_url")"
@@ -326,7 +326,7 @@ complete_immich_oidc_callback() {
 
   callback_body_file="${WORK_DIR}/${app_name}-immich-oauth-callback.json"
   callback_code="$(jq -cn --arg url "$callback_url" '{url:$url}' \
-    | curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+    | curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
       -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
       -H 'Content-Type: application/json' \
       -o "$callback_body_file" -w '%{http_code}' \
@@ -342,11 +342,14 @@ complete_immich_oidc_callback() {
 assert_http_200() {
   local name="$1"
   local url="$2"
-  local code
-  code="$(curl -ksS -L --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  local result code final_url
+  result="$(curl -sS -L --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
-    -o "${WORK_DIR}/${name}.html" -w '%{http_code}' "$url")"
+    -o "${WORK_DIR}/${name}.html" -w $'%{http_code}\t%{url_effective}' "$url")"
+  code="${result%%$'\t'*}"
+  final_url="${result#*$'\t'}"
   [ "$code" = "200" ] || fail "${name}: expected HTTP 200 from ${url}, got ${code}"
+  [ "$(host_from_url "$final_url")" != "$AUTH_HOST" ] || fail "${name}: redirected to the auth portal instead of the application"
   log "${name}: HTTP 200"
 }
 
@@ -356,7 +359,7 @@ assert_auth_gate_with_session() {
   local headers_file code location location_host
 
   headers_file="$(mktemp)"
-  code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     -o /dev/null -D "$headers_file" -w '%{http_code}' "$url")"
   location="$(location_from_headers "$headers_file")"
@@ -380,7 +383,7 @@ assert_post_json_200() {
   local url="$2"
   local payload="$3"
   local code
-  code="$(curl -ksS -L --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  code="$(curl -sS -L --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -H 'Content-Type: application/json' \
     -X POST \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
@@ -429,18 +432,45 @@ check_jellyseerr_oidc_public_settings() {
   log "jellyseerr: public OIDC provider check passed"
 }
 
+# Positive checks require an explicitly selected identity and access scope.
+if [ -n "$AUTHELIA_PASSWORD" ]; then
+  [[ "$AUTHELIA_BASE" == https://* ]] || fail "An HTTPS portal is required"
+  [ -n "$AUTHELIA_USER" ] || fail "Set AUTHELIA_USER explicitly for authenticated checks"
+  [ "$AUTHELIA_USER" != "testuser" ] || fail "testuser is quarantined; use an authorized test identity"
+  [ -n "$AUTHELIA_AUTHENTICATED_HOSTS" ] || fail "Set AUTHELIA_AUTHENTICATED_HOSTS to allowed host labels, or all for the full suite"
+  for label in $AUTHELIA_AUTHENTICATED_HOSTS; do
+    [[ "$label" =~ ^[a-zA-Z0-9-]+$ ]] || fail "Invalid authenticated host label: $label"
+  done
+fi
+
+# A member account need only exercise the ForwardAuth hosts it may access.
+# The explicit 'all' opt-in retains the full OIDC/application regression suite.
+if [ -n "$AUTHELIA_PASSWORD" ] && [ "$AUTHELIA_AUTHENTICATED_HOSTS" != "all" ]; then
+  for label in $AUTHELIA_AUTHENTICATED_HOSTS; do
+    assert_auth_gate "$label" "https://$(cluster_host "$label")/"
+  done
+  authelia_login
+  for label in $AUTHELIA_AUTHENTICATED_HOSTS; do
+    if [ "$AUTHELIA_EXPECTED_POLICY" = "two_factor" ]; then
+      assert_auth_gate_with_session "${label}_two_factor_gate" "https://$(cluster_host "$label")/"
+    else
+      assert_http_200 "$label" "https://$(cluster_host "$label")/"
+    fi
+  done
+  log "Selected ForwardAuth checks passed (no OIDC/application smoke checks requested)."
+  exit 0
+fi
+
 log "Running unauthenticated login-surface checks"
 
 assert_public_http_200 authelia_home "${AUTHELIA_BASE}/"
 
 for host in \
+  "$(cluster_host blog)" \
   "$(cluster_host dashboard)" \
-  "$(cluster_host moonlight)" \
   "$(cluster_host logs)" \
   "$(cluster_host metrics)" \
   "$(cluster_host traces)" \
-  "$(cluster_host jellyfin)" \
-  "$(cluster_host jellyseerr)" \
   "$(cluster_host sonarr)" \
   "$(cluster_host radarr)" \
   "$(cluster_host lidarr)" \
@@ -462,7 +492,7 @@ assert_redirect_to_auth jellyfin_oidc_entry \
   "https://$(cluster_host jellyfin)/sso/OID/start/authelia" \
   "jellyfin"
 
-matrix_login_json="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" "https://${MATRIX_HOST}/_matrix/client/v3/login")"
+matrix_login_json="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" "https://${MATRIX_HOST}/_matrix/client/v3/login")"
 printf '%s' "$matrix_login_json" | jq -e '.flows[] | select(.type=="m.login.sso") | .identity_providers[] | select(.id=="oidc-authelia")' >/dev/null || \
   fail "matrix: missing oidc-authelia provider in login flows"
 log "matrix: login flows expose oidc-authelia provider"
@@ -495,7 +525,6 @@ if [ "$AUTHELIA_EXPECTED_POLICY" = "two_factor" ]; then
 
   for host in \
     "$(cluster_host dashboard)" \
-    "$(cluster_host jellyseerr)" \
     "$(cluster_host sonarr)" \
     "$(cluster_host radarr)" \
     "$(cluster_host lidarr)" \
@@ -504,8 +533,7 @@ if [ "$AUTHELIA_EXPECTED_POLICY" = "two_factor" ]; then
     "$(cluster_host bazarr)" \
     "$(cluster_host qbittorrent)" \
     "$(cluster_host profilarr)" \
-    "$(cluster_host moonlight)" \
-    "$(cluster_host jellyfin)"
+    "$(cluster_host blog)"
   do
     assert_auth_gate_with_session "${host}_two_factor_gate" "https://${host}/"
   done
@@ -519,7 +547,7 @@ if [ "$AUTHELIA_EXPECTED_POLICY" = "two_factor" ]; then
     "$(cluster_host grafana)" \
     "grafana"
 
-  grafana_health_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  grafana_health_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     -o "${WORK_DIR}/grafana-health.json" -w '%{http_code}' \
     "https://$(cluster_host grafana)/api/health")"
@@ -527,14 +555,14 @@ if [ "$AUTHELIA_EXPECTED_POLICY" = "two_factor" ]; then
   jq -e '.database == "ok"' "${WORK_DIR}/grafana-health.json" >/dev/null || fail "grafana: health payload does not report database=ok"
   log "grafana: health API check passed"
 
-  matrix_versions_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  matrix_versions_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -o "${WORK_DIR}/matrix-versions.json" -w '%{http_code}' \
     "https://${MATRIX_HOST}/_matrix/client/versions")"
   [ "$matrix_versions_code" = "200" ] || fail "matrix: client versions returned ${matrix_versions_code}"
   jq -e '.versions | length > 0' "${WORK_DIR}/matrix-versions.json" >/dev/null || fail "matrix: versions payload is empty"
   log "matrix: versions API check passed"
 
-  element_config_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  element_config_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -o "${WORK_DIR}/element-config.json" -w '%{http_code}' \
     "https://$(cluster_host chat)/config.json")"
   [ "$element_config_code" = "200" ] || fail "element: config.json returned ${element_config_code}"
@@ -542,7 +570,7 @@ if [ "$AUTHELIA_EXPECTED_POLICY" = "two_factor" ]; then
     || fail "element: config.json homeserver does not point to expected matrix host"
   log "element: config check passed"
 
-  immich_ping_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  immich_ping_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -o "${WORK_DIR}/immich-ping.json" -w '%{http_code}' \
     "https://$(cluster_host meme)/api/server/ping")"
   [ "$immich_ping_code" = "200" ] || fail "immich: /api/server/ping returned ${immich_ping_code}"
@@ -565,7 +593,7 @@ assert_http_200 prowlarr "https://$(cluster_host prowlarr)/"
 assert_http_200 bazarr "https://$(cluster_host bazarr)/"
 assert_http_200 qbittorrent "https://$(cluster_host qbittorrent)/"
 assert_http_200 profilarr "https://$(cluster_host profilarr)/"
-assert_http_200 moonlight_web "https://$(cluster_host moonlight)/"
+assert_http_200 blog "https://$(cluster_host blog)/"
 assert_http_200 collabora "https://$(cluster_host collabora)/"
 assert_http_200 immich_login_authed "https://$(cluster_host meme)/auth/login"
 assert_http_200 element_web_authed "https://$(cluster_host chat)/"
@@ -605,7 +633,7 @@ complete_immich_oidc_callback "$(cluster_host meme)" "immich_meme"
 complete_immich_oidc_callback "$(cluster_host photos)" "immich_photos"
 
 # Application-specific smoke checks after auth.
-grafana_health_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+grafana_health_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
   -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
   -o "${WORK_DIR}/grafana-health.json" -w '%{http_code}' \
   "https://$(cluster_host grafana)/api/health")"
@@ -613,7 +641,7 @@ grafana_health_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
 jq -e '.database == "ok"' "${WORK_DIR}/grafana-health.json" >/dev/null || fail "grafana: health payload does not report database=ok"
 log "grafana: health API check passed"
 
-  nextcloud_dashboard_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+  nextcloud_dashboard_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
     -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     -o "${WORK_DIR}/nextcloud-dashboard.html" -w '%{http_code}' \
     "https://$(cluster_host nextcloud)/index.php/apps/dashboard/")"
@@ -623,7 +651,7 @@ if rg -q "An exception occurred while executing a query|Undefined table" "${WORK
 fi
 log "nextcloud: dashboard check passed"
 
-jellyfin_info_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+jellyfin_info_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
   -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
   -o "${WORK_DIR}/jellyfin-info.json" -w '%{http_code}' \
   "https://$(cluster_host jellyfin)/System/Info/Public")"
@@ -631,14 +659,14 @@ jellyfin_info_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
 jq -e '.ProductName | contains("Jellyfin")' "${WORK_DIR}/jellyfin-info.json" >/dev/null || fail "jellyfin: unexpected System/Info/Public payload"
 log "jellyfin: public info API check passed"
 
-jellyfin_quickconnect_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+jellyfin_quickconnect_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
   -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
   -o "${WORK_DIR}/jellyfin-quickconnect.json" -w '%{http_code}' \
   "https://$(cluster_host jellyfin)/QuickConnect/Enabled")"
 [ "$jellyfin_quickconnect_code" = "200" ] || fail "jellyfin: QuickConnect/Enabled returned ${jellyfin_quickconnect_code}"
 jq -e 'type == "boolean"' "${WORK_DIR}/jellyfin-quickconnect.json" >/dev/null || fail "jellyfin: unexpected QuickConnect/Enabled payload"
 
-jellyfin_public_users_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+jellyfin_public_users_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
   -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
   -o "${WORK_DIR}/jellyfin-users-public.json" -w '%{http_code}' \
   "https://$(cluster_host jellyfin)/users/public")"
@@ -646,7 +674,7 @@ jellyfin_public_users_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEO
 jq -e 'type == "array"' "${WORK_DIR}/jellyfin-users-public.json" >/dev/null || fail "jellyfin: unexpected users/public payload"
 log "jellyfin: Android login bootstrap checks passed"
 
-jellyseerr_me_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+jellyseerr_me_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
   -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
   -o "${WORK_DIR}/jellyseerr-me.json" -w '%{http_code}' \
   "https://$(cluster_host jellyseerr)/api/v1/auth/me")"
@@ -654,14 +682,14 @@ jellyseerr_me_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
 jq -e '.id != null' "${WORK_DIR}/jellyseerr-me.json" >/dev/null || fail "jellyseerr: auth/me missing user id"
 log "jellyseerr: auth/me check passed"
 
-matrix_versions_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+matrix_versions_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
   -o "${WORK_DIR}/matrix-versions.json" -w '%{http_code}' \
   "https://${MATRIX_HOST}/_matrix/client/versions")"
 [ "$matrix_versions_code" = "200" ] || fail "matrix: client versions returned ${matrix_versions_code}"
 jq -e '.versions | length > 0' "${WORK_DIR}/matrix-versions.json" >/dev/null || fail "matrix: versions payload is empty"
 log "matrix: versions API check passed"
 
-element_config_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+element_config_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
   -o "${WORK_DIR}/element-config.json" -w '%{http_code}' \
   "https://$(cluster_host chat)/config.json")"
 [ "$element_config_code" = "200" ] || fail "element: config.json returned ${element_config_code}"
@@ -669,7 +697,7 @@ jq -e '.default_server_config."m.homeserver".base_url == "https://'"${MATRIX_HOS
   || fail "element: config.json homeserver does not point to expected matrix host"
 log "element: config check passed"
 
-immich_ping_code="$(curl -ksS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
+immich_ping_code="$(curl -sS --connect-timeout "$AUTHELIA_LOCAL_TIMEOUT" \
   -o "${WORK_DIR}/immich-ping.json" -w '%{http_code}' \
   "https://$(cluster_host meme)/api/server/ping")"
 [ "$immich_ping_code" = "200" ] || fail "immich: /api/server/ping returned ${immich_ping_code}"

@@ -13,6 +13,12 @@ data:
   authelia_smtp_startup_check_address: "h4xx@posteo.de"
   authelia_access_policy: "two_factor"
   authelia_oidc_policy: "two_factor"
+  # Match configurable host labels on the corresponding app ingresses.
+  homepage_host: "homepage"
+  nextdash_host: "nextdash"
+  mailpit_host: "mail"
+  android_emulator_host: "android"
+  dating_automation_web_host: "dating"
   immich_oidc_client_id: "immich"
   immich_photos_oidc_client_id: "immich-photos"
   matrix_oidc_client_id: "matrix-synapse"

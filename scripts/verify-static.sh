@@ -15,6 +15,8 @@ if ! yq --version 2>&1 | grep -q 'mikefarah'; then
   exit 1
 fi
 
+./scripts/verify-forwardauth-boundaries.sh
+python3 ./apps/authelia/tests/verify-access-policy.py
 ./scripts/verify-app-manifests.sh
 bash ./scripts/verify-backup-jobs.sh
 ./apps/authelia/tests/verify-oidc-redirects.sh

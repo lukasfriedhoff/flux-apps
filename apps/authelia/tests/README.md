@@ -2,18 +2,30 @@
 
 This test exercises the testing overlay through login-surface checks and (optionally) full Authelia-authenticated OIDC flows.
 
+## Offline policy regression
+
+```bash
+python3 apps/authelia/tests/verify-access-policy.py
+```
+
+Requires Python 3 and yq (mikefarah v4 or the Python/jq wrapper). Checks policy
+ordering, quarantined-account denial, operator/service access, landing pages,
+OIDC policies, and LDAP/file backend substitution without network or credentials.
+It models the policy subset in this configuration; validate the rendered config
+with the deployed Authelia version before rollout.
+
 ## What it checks
 
 1. Unauthenticated login-surface checks:
    - Authelia login page responds.
-   - Every ForwardAuth-protected ingress returns an auth gate response (401/302).
+   - The selected ForwardAuth-protected ingresses return an auth gate response (401/302).
    - OIDC entrypoints redirect to Authelia for:
      - Nextcloud
      - Grafana
      - Matrix
    - Matrix login API advertises the Authelia SSO provider (`oidc-authelia`).
    - Jellyseerr public settings (via port-forward) advertise an Authelia OIDC provider.
-2. If `AUTHELIA_PASSWORD` is set, authenticated checks:
+2. With explicit credentials and `AUTHELIA_AUTHENTICATED_HOSTS=all`, authenticated checks:
    - First-factor login works for the configured user.
    - Protected ingresses return HTTP 200 with the session cookie.
    - OIDC consent + callback succeeds for:
@@ -34,8 +46,12 @@ This test exercises the testing overlay through login-surface checks and (option
 ## Run
 
 ```bash
-AUTHELIA_PASSWORD='<testuser-password>' \
+read -rs -p "Password: " AUTHELIA_PASSWORD
+export AUTHELIA_PASSWORD
+AUTHELIA_USER='<authorized-test-identity>' \
+AUTHELIA_AUTHENTICATED_HOSTS='start blog' \
 apps/authelia/tests/run-authelia-e2e.sh
+unset AUTHELIA_PASSWORD
 ```
 
 Run unauthenticated login-surface checks only:
@@ -50,7 +66,9 @@ Optional environment overrides:
 - `DELEGATING_DOMAIN` (default: `h4xx.io`)
 - `STATUS_HOST` (default derived from suffix, e.g. `testing.h4xx.io`)
 - `AUTHELIA_BASE` (default: `https://auth-testing.h4xx.io`)
-- `AUTHELIA_USER` (default: `testuser`)
+- `AUTHELIA_USER` (required explicitly when supplying a password; `testuser` is quarantined)
+- `AUTHELIA_AUTHENTICATED_HOSTS` (required with a password): space-separated host labels the identity may access, such as `start blog` or `dashboard`; suffix and domain are appended. Selected-host mode checks ForwardAuth responses only. Use `all` explicitly to run the full OIDC/application suite, which requires access to every service it exercises.
+- `AUTHELIA_EXPECTED_POLICY` (default: `one_factor`, for testing overlays). With `two_factor`, selected-host mode checks that a first-factor session still encounters an auth gate; it does not complete MFA or prove group authorization.
 - `AUTHELIA_TARGET_URL` (default: `https://testing.h4xx.io/`)
 - `AUTHELIA_LOCAL_TIMEOUT` (default: `30`)
 - `AUTHELIA_REQUIRE_PASSWORD` (default: `false`; set `true` to fail if password is missing)
