@@ -10,3 +10,4 @@ resources:
   - webui-olivetin.yaml
   - webui-filebrowser.yaml
   - ingress.yaml
+  - network-policy-web.yaml

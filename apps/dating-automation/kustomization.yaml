@@ -21,3 +21,4 @@ resources:
   - backup-bucket-bootstrap.yaml
   - web.yaml
   - web-rbac.yaml
+  - network-policy-web.yaml

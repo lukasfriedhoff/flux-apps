@@ -1,0 +1,27 @@
+# This web backend delegates authentication to Authelia at Traefik.
+# Block direct pod/Service access that would bypass ForwardAuth. Egress is
+# unchanged; kubelet probes from the pod's own node are exempt by Kubernetes.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dating-automation-web-ingress
+  namespace: ${dating_automation_namespace:=dating}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dating-automation
+      app.kubernetes.io/component: web
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # The selectors share one peer: both namespace AND pod must match.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8088

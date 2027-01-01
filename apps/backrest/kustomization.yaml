@@ -4,3 +4,4 @@ resources:
   - pvc.yaml
   - deployment.yaml
   - ingress.yaml
+  - network-policy-web.yaml
