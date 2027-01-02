@@ -1,0 +1,96 @@
+# "Deploy Day" by h4xx: static web client and Node.js API. Public, without a
+# login in front, because anybody may play; only the admin page is behind
+# Authelia (admin-ingress.yaml).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: deploy-day
+  namespace: ${deploy_day_namespace:=deploy-day}
+spec:
+  interval: 10m0s
+  # The API waits up to 5 minutes for the database and its migrations.
+  timeout: 10m0s
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  chartRef:
+    kind: OCIRepository
+    name: deploy-day
+  # legal.name, legal.address and legal.email of the operator. They are
+  # personal data and therefore stay out of the public GitOps repos in plain
+  # text. The chart does not render without them.
+  valuesFrom:
+    - kind: Secret
+      name: ${deploy_day_legal_secret:=deploy-day-legal}
+      valuesKey: values.yaml
+  values:
+    global:
+      imagePullSecrets:
+        - name: ${deploy_day_image_pull_secret:=deploy-day-harbor-pull}
+    web:
+      image:
+        repository: ${deploy_day_registry_project:=harbor.h4xx.io/deploy-day}/deploy-day-web
+      replicas: ${deploy_day_web_replicas:=2}
+      resources:
+        requests:
+          cpu: ${deploy_day_web_requests_cpu:=10m}
+          memory: ${deploy_day_web_requests_memory:=16Mi}
+        limits:
+          memory: ${deploy_day_web_limits_memory:=64Mi}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+    api:
+      image:
+        repository: ${deploy_day_registry_project:=harbor.h4xx.io/deploy-day}/deploy-day-api
+      replicas: ${deploy_day_api_replicas:=2}
+      # Traefik drops every X-Forwarded-For a client sends and writes the
+      # address of the connection, which cloudflared's origin proxy passes on
+      # with PROXY v2 from CF-Connecting-IP. So the header holds exactly one
+      # address, and the only proxy the API sees is a Traefik pod. Their
+      # addresses change, hence the pod network; the chart's NetworkPolicy
+      # lets nothing but Traefik connect.
+      trustedProxies:
+        - ${cluster_pod_cidr:=10.42.0.0/16}
+      podAnnotations:
+        # The password, the database login and its CA are read at the start.
+        # CloudNativePG renews the CA on its own.
+        secret.reloader.stakater.com/reload: ${deploy_day_admin_secret:=deploy-day-admin},deploy-day-postgres-app,deploy-day-postgres-ca
+      resources:
+        requests:
+          cpu: ${deploy_day_api_requests_cpu:=50m}
+          memory: ${deploy_day_api_requests_memory:=128Mi}
+        limits:
+          memory: ${deploy_day_api_limits_memory:=384Mi}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+    ingress:
+      className: traefik
+      host: ${deploy_day_host_label:=deployday}${public_host_suffix}.${delegating_domain}
+      annotations:
+        cert-manager.io/cluster-issuer: ${default_cluster_issuer}
+        external-dns.kubernetes.io/target: ${cloudflare_tunnel_hostname}
+        traefik.ingress.kubernetes.io/router.entrypoints: websecure
+        traefik.ingress.kubernetes.io/router.tls: "true"
+      tls:
+        secretName: deploy-day-tls
+    postgresql:
+      enabled: false
+    externalDatabase:
+      cnpg:
+        clusterName: deploy-day-postgres
+    admin:
+      existingSecret: ${deploy_day_admin_secret:=deploy-day-admin}
+    legal:
+      # Shown in the privacy policy. See postgres.yaml before changing it.
+      backupDays: ${deploy_day_backup_days:=35}
+    networkPolicy:
+      ingressPodSelector:
+        matchLabels:
+          app.kubernetes.io/name: traefik

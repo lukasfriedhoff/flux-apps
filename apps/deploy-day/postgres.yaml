@@ -1,0 +1,61 @@
+# Players, runs and achievements.
+#
+# The privacy policy promises that deleted data leaves the backups after
+# legal.backupDays (35) days, so every copy has to be bounded:
+#   * the recovery window is 30 days. It needs base backups up to 31 days old.
+#   * the bucket expires every object after 33 days (backup-bucket-bootstrap),
+#     which also holds when barman's own cleanup fails.
+#   * Longhorn must not back up these volumes. It counts backups instead of
+#     days and keeps those of a deleted volume for good.
+# Do not move the backup to another prefix (backup_generation, serverName)
+# outside of this bucket without giving it the same expiry.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: deploy-day-postgres
+  namespace: ${deploy_day_namespace:=deploy-day}
+spec:
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie@sha256:04aba475dfd2ee7ad4a8ad22e77a3b5597cba7f48437ba014e9730e87d00ae4b
+  instances: ${deploy_day_postgres_instances:=1}
+  primaryUpdateStrategy: unsupervised
+  inheritedMetadata:
+    annotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/port: "9187"
+      prometheus.io/path: "/metrics"
+    labels:
+      # Longhorn copies these from the PVC to the volume: no backup-daily, but
+      # snapshot-cleanup still runs (see apps/longhorn-recurringjobs).
+      recurring-job.longhorn.io/source: enabled
+      recurring-job-group.longhorn.io/default: disabled
+      recurring-job-group.longhorn.io/no-backup: enabled
+  bootstrap:
+    initdb:
+      database: deployday
+      owner: deployday
+  backup:
+    barmanObjectStore:
+      destinationPath: "s3://${deploy_day_postgres_backup_bucket:=deploy-day-postgres-backup}/${cluster_environment}/${deploy_day_postgres_backup_generation:=}deploy-day-postgres/"
+      endpointURL: "${deploy_day_postgres_backup_endpoint_url:=}"
+      serverName: ${deploy_day_postgres_backup_server_name:=deploy-day-postgres}
+      s3Credentials:
+        accessKeyId:
+          name: ${deploy_day_postgres_backup_credential_secret_name:=deploy-day-postgres-backup-credentials}
+          key: AWS_ACCESS_KEY_ID
+        secretAccessKey:
+          name: ${deploy_day_postgres_backup_credential_secret_name:=deploy-day-postgres-backup-credentials}
+          key: AWS_SECRET_ACCESS_KEY
+      wal:
+        compression: gzip
+      data:
+        compression: gzip
+    retentionPolicy: "${deploy_day_postgres_backup_retention:=30d}"
+  storage:
+    storageClass: ${deploy_day_postgres_storage_class_name:=longhorn-disk-rwo-1r}
+    size: ${deploy_day_postgres_size:=5Gi}
+  resources:
+    requests:
+      cpu: ${deploy_day_postgres_requests_cpu:=100m}
+      memory: ${deploy_day_postgres_requests_memory:=256Mi}
+    limits:
+      memory: ${deploy_day_postgres_limits_memory:=1Gi}

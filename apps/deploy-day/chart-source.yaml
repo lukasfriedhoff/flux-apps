@@ -1,0 +1,19 @@
+# The chart lives in the private game repo (deploy/helm/deploy-day). Its CI
+# pushes it to the private Harbor project next to the images, so one pull-only
+# robot covers both and Flux needs no access to the repo.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: deploy-day
+  namespace: ${deploy_day_namespace:=deploy-day}
+spec:
+  interval: 1h0m0s
+  url: oci://${deploy_day_registry_project:=harbor.h4xx.io/deploy-day}/charts/deploy-day
+  ref:
+    # Chart version and appVersion are the release; the images use the same tag.
+    tag: ${deploy_day_version:=0.1.0}
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  secretRef:
+    name: ${deploy_day_image_pull_secret:=deploy-day-harbor-pull}

@@ -1,0 +1,48 @@
+# The chart covers the web and API pods. Here: only the API may log in to the
+# database. Replicas and CloudNativePG's helper pods carry the cluster label.
+# Egress stays open, because the instances need the Kubernetes API and S3.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deploy-day-postgres
+  namespace: ${deploy_day_namespace:=deploy-day}
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: deploy-day-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: deploy-day
+              app.kubernetes.io/component: api
+      ports:
+        - protocol: TCP
+          port: 5432
+    - from:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: deploy-day-postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 8000
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+      ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 8000
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9187

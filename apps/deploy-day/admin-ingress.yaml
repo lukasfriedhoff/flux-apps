@@ -1,0 +1,39 @@
+# The admin page and its API, behind Authelia and then the game's own admin
+# password. The chart's Ingress serves the same host without a login; the
+# priority makes these paths win. "/admin" also covers "/admin.html".
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: deploy-day-admin
+  namespace: ${deploy_day_namespace:=deploy-day}
+  annotations:
+    external-dns.kubernetes.io/target: ${cloudflare_tunnel_hostname}
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.priority: "1000"
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-authelia-forwardauth-redirect@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: ${deploy_day_host_label:=deployday}${public_host_suffix}.${delegating_domain}
+      http:
+        paths:
+          - path: /admin
+            pathType: Prefix
+            backend:
+              service:
+                name: deploy-day-web
+                port:
+                  name: http
+          - path: /api/v1/admin
+            pathType: Prefix
+            backend:
+              service:
+                name: deploy-day-api
+                port:
+                  name: http
+  tls:
+    # Issued for the chart's Ingress.
+    - secretName: deploy-day-tls
+      hosts:
+        - ${deploy_day_host_label:=deployday}${public_host_suffix}.${delegating_domain}
