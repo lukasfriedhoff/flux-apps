@@ -41,6 +41,10 @@ spec:
       labels:
         app.kubernetes.io/name: tempo-kafka
     spec:
+      # The image runs as appuser (1000), which must be able to write the PVC.
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: kafka
           # renovate: docker=docker.io/apache/kafka
@@ -81,8 +85,12 @@ spec:
               value: "6"
             - name: KAFKA_LOG_RETENTION_BYTES
               value: "4294967296"
+            # Not /var/lib/kafka/data: the image declares a VOLUME there, so the
+            # runtime mounts an ephemeral directory over that path and hides
+            # the PVC. Every pod restart then lost the topic, and live-store
+            # looped on UNKNOWN_TOPIC_ID until it was restarted too.
             - name: KAFKA_LOG_DIRS
-              value: "/var/lib/kafka/data"
+              value: "/var/lib/kafka/logs"
             - name: KAFKA_HEAP_OPTS
               value: "-Xmx384m -Xms384m"
           resources:
