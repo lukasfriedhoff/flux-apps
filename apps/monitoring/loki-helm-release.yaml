@@ -35,6 +35,16 @@ spec:
     deploymentMode: Distributed
     loki:
       auth_enabled: false
+      # Logs hold visitors' IP addresses, so nothing stays longer than this. The
+      # privacy policy of Deploy Day names the period: change both together.
+      limits_config:
+        retention_period: ${loki_retention_period:=168h}
+      compactor:
+        retention_enabled: true
+        delete_request_store: s3
+        retention_delete_delay: 2h
+        # Default 150. Gentler on Garage.
+        retention_delete_worker_count: 50
       commonConfig:
         replication_factor: ${loki_replication_factor}
       schemaConfig:
@@ -132,10 +142,10 @@ spec:
       resources:
         requests:
           cpu: 100m
-          memory: 128Mi
+          memory: 256Mi
         limits:
           cpu: 500m
-          memory: 384Mi
+          memory: 1Gi
     ruler:
       replicas: ${loki_backend_replicas}
       resources:

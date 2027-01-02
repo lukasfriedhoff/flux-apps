@@ -13,6 +13,8 @@ data:
   loki_backend_replicas: "1"
   loki_read_replicas: "1"
   loki_replication_factor: "1"
+  # Logs are deleted after this time. They hold visitors' IP addresses.
+  loki_retention_period: "168h"
   loki_write_replicas: "1"
   mimir_ingester_replicas: "3"
   mimir_ingester_zone_aware_replication: "true"
