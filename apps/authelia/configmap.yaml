@@ -189,6 +189,8 @@ data:
             - 'valhalla-gpx${public_host_suffix}.${delegating_domain}'
             - '${nextdash_host:=nextdash}${public_host_suffix}.${delegating_domain}'
             - 'cryo${public_host_suffix}.${delegating_domain}'
+            # The game. Once it is public, only its admin paths ask Authelia.
+            - '${deploy_day_host_label:=deployday}${public_host_suffix}.${delegating_domain}'
           subject:
             - 'group:admins'
           policy: ${authelia_access_policy}

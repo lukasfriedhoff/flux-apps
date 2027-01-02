@@ -35,7 +35,7 @@ spec:
       owner: deployday
   backup:
     barmanObjectStore:
-      destinationPath: "s3://${deploy_day_postgres_backup_bucket:=deploy-day-postgres-backup}/${cluster_environment}/${deploy_day_postgres_backup_generation:=}deploy-day-postgres/"
+      destinationPath: "s3://${deploy_day_postgres_backup_bucket:=deploy-day-postgres-backup}/${cluster_environment}/${deploy_day_postgres_backup_generation:=}deploy-day-postgres"
       endpointURL: "${deploy_day_postgres_backup_endpoint_url:=}"
       serverName: ${deploy_day_postgres_backup_server_name:=deploy-day-postgres}
       s3Credentials:

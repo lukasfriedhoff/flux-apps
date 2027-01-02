@@ -32,8 +32,8 @@ is_exempt() {
     # source is disabled too.
     # If you wire one into a cluster, drop it from this list.
     game | moonlight | valhalla | valhalla-gpx) return 0 ;;
-    # Wired, but suspended until the game is published. Delete this line with
-    # the commit that adds the status entries.
+    # A private preview behind Authelia. Delete this line with the commit that
+    # adds the status entries, when the game becomes public.
     deployday) return 0 ;;
     # Reached over SSH via the cloudflared tunnel (ssh:// service), not HTTP,
     # so an HTTP probe cannot express its health.

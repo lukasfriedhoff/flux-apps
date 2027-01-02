@@ -1,0 +1,9 @@
+# For deploy_day_ingress_middlewares when everybody may play: no login.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: public
+  namespace: ${deploy_day_namespace:=deploy-day}
+spec:
+  headers:
+    contentTypeNosniff: true

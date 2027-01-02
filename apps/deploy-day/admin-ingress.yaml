@@ -1,6 +1,6 @@
 # The admin page and its API, behind Authelia and then the game's own admin
-# password. The chart's Ingress serves the same host without a login; the
-# priority makes these paths win. "/admin" also covers "/admin.html".
+# password. Keeps the login when the rest of the site becomes public; the
+# priority makes these paths win over the chart's Ingress. "/admin" also covers "/admin.html".
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

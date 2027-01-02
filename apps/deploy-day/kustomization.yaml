@@ -6,5 +6,6 @@ resources:
   - backup-bucket-bootstrap.yaml
   - postgres-network-policy.yaml
   - chart-source.yaml
+  - middleware-public.yaml
   - helm-release.yaml
   - admin-ingress.yaml

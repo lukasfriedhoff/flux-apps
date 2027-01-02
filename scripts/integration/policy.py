@@ -117,6 +117,8 @@ def build_cases(domain, suffix, expected, quick=False):
     for path in COLLABORA_PATHS:
         restricted("collabora", ("collabora-admins",), "admins", path)
     restricted("git", ("admins",), "traefik-users", "/metrics")
+    for path in ("/", "/api/v1/leaderboard", "/admin"):
+        restricted("deployday", ("admins",), "traefik-users", path)
     for host in ("blog", "homepage", "start"):
         add(host, "member", "", expected)
         add(host, "wooden", "admins", "deny")

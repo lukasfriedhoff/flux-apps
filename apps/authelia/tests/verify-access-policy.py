@@ -92,7 +92,7 @@ def main():
         for label in ("dashboard", "grafana", "nextcloud", "lldap", "blog", "start", "homepage", "jellyfin", "auth", "valheim-files"):
             expect(access(c, host(label), "testuser", all_groups), "deny", f"testuser {label}")
         expect(access(c, "other.invalid", "testuser", all_groups), "deny", "testuser outside domain")
-        for label in ("lldap", "backrest", "metube", "zigbee", "android", "dating", "desktop", "logday", "mail", "valhalla", "valhalla-gpx", "nextdash", "cryo"):
+        for label in ("lldap", "backrest", "metube", "zigbee", "android", "dating", "desktop", "logday", "mail", "valhalla", "valhalla-gpx", "nextdash", "cryo", "deployday"):
             expect(access(c, host(label), "operator", ["admins"]), "two_factor", f"operator {label}")
             expect(access(c, host(label), "member", ["traefik-users"]), "deny", f"non-admin {label}")
         for label, group in (("dashboard", "traefik-users"), ("grafana", "grafana-users"), ("nextcloud", "nextcloud-users"), ("valheim", "valheim-users"), ("icarus", "icarus-users")):

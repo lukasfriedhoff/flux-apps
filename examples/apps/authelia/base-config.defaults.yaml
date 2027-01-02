@@ -18,6 +18,7 @@ data:
   nextdash_host: "nextdash"
   mailpit_host: "mail"
   android_emulator_host: "android"
+  deploy_day_host_label: "deployday"
   dating_automation_web_host: "dating"
   immich_oidc_client_id: "immich"
   immich_photos_oidc_client_id: "immich-photos"

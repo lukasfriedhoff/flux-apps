@@ -1,6 +1,6 @@
-# "Deploy Day" by h4xx: static web client and Node.js API. Public, without a
-# login in front, because anybody may play; only the admin page is behind
-# Authelia (admin-ingress.yaml).
+# "Deploy Day" by h4xx: static web client and Node.js API. Behind Authelia by
+# default. deploy_day_ingress_middlewares opens it to everybody; the admin page
+# keeps its login (admin-ingress.yaml).
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -78,6 +78,7 @@ spec:
         external-dns.kubernetes.io/target: ${cloudflare_tunnel_hostname}
         traefik.ingress.kubernetes.io/router.entrypoints: websecure
         traefik.ingress.kubernetes.io/router.tls: "true"
+        traefik.ingress.kubernetes.io/router.middlewares: ${deploy_day_ingress_middlewares:=traefik-authelia-forwardauth-redirect@kubernetescrd}
       tls:
         secretName: deploy-day-tls
     postgresql:
