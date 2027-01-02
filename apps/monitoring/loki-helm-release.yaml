@@ -40,8 +40,7 @@ spec:
       limits_config:
         retention_period: ${loki_retention_period:=168h}
       compactor:
-        retention_enabled: true
-        delete_request_store: s3
+        retention_enabled: false # for an hour: logs for an open incident are being saved
         retention_delete_delay: 2h
         # Default 150. Gentler on Garage.
         retention_delete_worker_count: 50
